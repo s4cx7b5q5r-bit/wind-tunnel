@@ -1,4 +1,5 @@
-import { Scene } from './scene.js';
+import { Scene } from './scene.js?v=2';
+import { Track, Sound } from './track.js?v=2';
 const $ = id => document.getElementById(id), G = CAR.g, RHO = CAR.rho, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n).toLocaleString('en-GB');
 const PRESETS = { 'Balanced': {}, 'Monaco: big wings': { fwMain: 6, fwFlap: 32, rwMain: 9, rwFlap: 32, gurney: true }, 'Monza: skinny wings': { fwMain: 2, fwFlap: 14, rwMain: 1, rwFlap: 6 }, 'Stalled rear wing': { rwMain: 16, rwFlap: 44 } };
@@ -16,12 +17,12 @@ const CARDS = [
   ['Dirty air', 'Behind a car the air is slow and swirling. A car following through it has less air for its wings to push on, so it loses grip just when it needs it. The drag drops too. That is the slipstream, which helps on the straights.', 'Follow another car', 'wake'],
   ['The floor', 'Air squeezed under the car speeds up, so its pressure drops and the car is sucked towards the road. The ramp at the back, called the diffuser, lets that air slow down gently. The 2026 rules made floors flatter, so they suck a little less than before.', 'Look under the car', 'floor'],
 ];
-const CHALLENGES = [['ceil', 'Build a car that could drive on the ceiling below 225 km/h', m => m.ceil < 225], ['top', 'Reach a top speed of more than 349 km/h', m => m.top > 349], ['street', 'Lap the street circuit in under 1:33.70', m => m.street < 93.7], ['speed', 'Lap the fast circuit in under 1:37.70', m => m.speed < 97.7]];
+const CHALLENGES = [['ceil', 'Build a car that could drive on the ceiling below 225 km/h', m => m.ceil < 225], ['top', 'Reach a top speed of more than 349 km/h', m => m.top > 349], ['street', 'Lap the street circuit in under 1:19.05', m => m.street < 79.05], ['speed', 'Lap the fast circuit in under 1:35.14', m => m.speed < 95.14]];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
 const phone = matchMedia('(max-width: 960px)').matches || matchMedia('(pointer: coarse)').matches;
 const st = { p: { ...CarGeo.DEFAULTS }, wake: false, roll: true, mode: 'smoke', view: 'car', cut: true, wand: false, arrows: true, run: true, speed: 250, res: phone ? 80 : 96, pinned: null, clean: null, done: store.get('f1tunnel-challenges', {}) || {}, car: { paint: PAINTS[0], num: '7', name: 'Air Lab', ...store.get('f1tunnel-car', {}) } };
-let scene, air, smoke, open = 0, dirty = true, lastShape = 0, cap = 9, slowFrames = 0, last = 0, avgMs = 16, acc, result = null, rate = 2.2, busy = [];
+let scene, air, smoke, open = 0, dirty = true, lastShape = 0, cap = 9, slowFrames = 0, last = 0, avgMs = 16, acc, result = null, rate = 2.2, busy = [], track, sound = new Sound(), waiting = null, held = false, say = { t: '', at: 0 };
 
 function fail(t) { $('fail').hidden = false; $('fail').innerHTML = ''; const p = document.createElement('p'); p.textContent = t; $('fail').append(p); $('slow').textContent = ''; }
 const startField = (() => { const s = atob(START.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const q = new Uint16Array(u.buffer), n = START.nx * START.ny, d = new Float32Array(4 * n); for (let i = 0; i < n; i++) { d[4 * i] = (q[i] / 65535 - 0.5) * 0.6; d[4 * i + 1] = (q[n + i] / 65535 - 0.5) * 0.6; d[4 * i + 2] = (q[2 * n + i] / 65535 - 0.5) * 0.4; } return { nx: START.nx, ny: START.ny, data: d }; })();
@@ -37,7 +38,7 @@ function measure() {
   const B = BASE[air.res], v = k => acc[k] / acc.w, f = 0.75 + 1.3 * 0.679 * (v('f') / B.f - 1), r = 0.9 + 1.5 * 1.204 * (v('r') / B.r - 1);
   const floor = 1.35 * (st.roll && !st.wake ? 1 : clamp(v('fl') / B.fl, 0, 1)), wing = 0.6 * 0.196 * v('fd') / B.fd + 0.8 * 0.238 * v('rd') / B.rd + f * f / 15 + r * r / 9;
   const ClA = f + floor + r, CdA = 0.56 + wing, CdS = st.p.straight ? CdA : 0.56 + 0.35 * wing;
-  return { f, floor, r, ClA, CdA, front: clamp((f * 1.3 + floor * 0.41 - r * 0.15) / Math.max(0.1, ClA), 0, 1), top: topSpeed(CdS), ceil: ClA > 0.05 ? Math.sqrt(CAR.mass * G / (0.5 * RHO * ClA)) * 3.6 : 999, street: lapTime(ClA, CdA, CdS, TRACKS.street), speed: lapTime(ClA, CdA, CdS, TRACKS.speed) };
+  return { f, floor, r, ClA, CdA, CdS, p: { ...st.p }, front: clamp((f * 1.3 + floor * 0.41 - r * 0.15) / Math.max(0.1, ClA), 0, 1), top: topSpeed(CdS), ceil: ClA > 0.05 ? Math.sqrt(CAR.mass * G / (0.5 * RHO * ClA)) * 3.6 : 999, street: lapTime(ClA, CdA, CdS, TRACKS.street), speed: lapTime(ClA, CdA, CdS, TRACKS.speed) };
 }
 const kg = a => 0.5 * RHO * (st.speed / 3.6) ** 2 * a / G, clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 function diff(now, was, unit, upGood, dp = 0) { const d = now - was; if (Math.abs(d) < 0.5 * 10 ** -dp) return ['Same as pinned', '']; return [`${d > 0 ? '+' : '−'}${dp ? Math.abs(d).toFixed(dp) : fmt(Math.abs(d))}${unit} vs pinned`, (d > 0) === upGood ? 'up' : 'down']; }
@@ -45,7 +46,7 @@ function diff(now, was, unit, upGood, dp = 0) { const d = now - was; if (Math.ab
 function readout() {
   const p = progress(), done = p >= 1, m = result = measure(), b = st.pinned;
   $('settle').classList.toggle('done', done && st.run); $('settleText').textContent = !st.run ? 'Paused' : done ? 'Settled' : 'Measuring'; $('settleBar').style.width = p * 100 + '%'; $('stats').classList.toggle('dim', !done);
-  const real = st.speed / 3.6; $('slow').textContent = st.run ? `Slow motion: ${Math.max(1, Math.round(real / Math.max(0.05, rate)))} times slower than ${st.speed} km/h` : 'Paused';
+  const real = st.speed / 3.6; if (waiting && done && m && !track.on) launch(waiting); $('go').textContent = waiting ? 'Measuring' : 'Get on track'; $('slow').textContent = waiting ? 'The car goes out as soon as the air settles' : st.run ? `Slow motion: ${Math.max(1, Math.round(real / Math.max(0.05, rate)))} times slower than ${st.speed} km/h` : 'Paused';
   const dash = '–', rows = [
     ['Downforce', m && fmt(kg(m.ClA)), 'kg', m && b ? diff(kg(m.ClA), kg(b.ClA), ' kg', true) : [`at ${st.speed} km/h`, '']], ['Drag', m && fmt(kg(m.CdA)), 'kg', m && b ? diff(kg(m.CdA), kg(b.CdA), ' kg', false) : ['air pushing the car back', '']],
     ['Efficiency', m && (m.ClA / m.CdA).toFixed(2), '', m && b ? diff(m.ClA / m.CdA, b.ClA / b.CdA, '', true, 2) : ['downforce ÷ drag', '']], ['Balance', m && Math.round(m.front * 100), '%', ['of downforce on the front tyres', '']],
@@ -65,6 +66,7 @@ function readout() {
   labels(m);
 }
 function labels(m) {
+  if (track?.on) return;
   const T = $('tags'); if (!m || !st.arrows) { T.innerHTML = ''; for (const k of [1, 3, 4, 'drag']) scene.setArrow(k, 0, 0, 0); T.data = null; return; }
   const L = v => clamp(v * 0.42, -0.6, 0.75), up = (y, v) => v > 0 ? y + L(v) + 0.12 : y;
   scene.setArrow(1, -0.02, v0(m.f, 0.3), L(m.f)); scene.setArrow(3, 2.35, v0(m.floor, 0.32), L(m.floor)); scene.setArrow(4, 4.84, v0(m.r, 0.98), L(m.r)); scene.setArrow('drag', 5.35, 0.62, clamp(m.CdA * 0.75, 0, 1.2), 'x');
@@ -84,7 +86,40 @@ function sync() {
   const l = LEGEND[st.mode]; $('legend').hidden = !l; if (l) { $('lo').textContent = l[0]; $('hi').textContent = l[1]; $('ramp').style.background = l[2]; }
   $('tunnel').classList.toggle('wand', st.wand); $('res').value = st.res;
 }
-function changed(warm = 5) { dirty = true; clearAverages(warm); sync(); }
+/* ---------- on track ---------- */
+const CAMS = { tv: 'TV', chase: 'Chase', board: 'On board', heli: 'Helicopter' };
+function getOnTrack(k) {
+  if (!st.run) { st.run = true; sync(); }
+  if (st.wake || !st.roll) { st.wake = false; st.roll = true; air.wake = 0; air.roll = 1; changed(9); }   // lap times need clean air and a moving road
+  waiting = k; if (progress() >= 1 && result) launch(k); else { readout(); if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); }
+}
+function launch(k) {
+  waiting = null; const m = measure(); if (!m) return; st.circuit = k; $('go').textContent = 'Loading the circuit'; labels(null);
+  requestAnimationFrame(() => setTimeout(() => {   // let the button text show before the heavy lifting
+    track.start(k, m, st.pinned); held = false; say = { t: '', at: 0 }; if (sound.on) sound.set(track.info(), true);
+    for (const [id, h] of [['hud', 0], ['trackBar', 0], ['tunnelBar', 1], ['go', 1], ['tags', 1]]) $(id).hidden = !!h; $('stage').classList.add('racing'); fit(); drawMap(true); trackSync(); scrollTo({ top: 0, behavior: 'smooth' });
+  }, 30));
+}
+function leaveTrack() {
+  if (!track.on) return; track.stop(); sound.hush(); dirty = true; setCut(st.cut); for (const [id, h] of [['hud', 1], ['trackBar', 1], ['tunnelBar', 0], ['go', 0], ['tags', 0]]) $(id).hidden = !!h; $('stage').classList.remove('racing'); fit(); sync(); readout();
+}
+function trackSync() { for (const b of $('cams').children) press(b, b.dataset.k === track.view); press($('noise'), !!sound.on); press($('fast'), track.fast > 1); press($('hold'), held); $('hold').textContent = held ? 'Play' : 'Pause'; $('swap').textContent = st.circuit === 'street' ? 'Fast circuit' : 'Street circuit'; }
+let mapBase = null;
+function drawMap(fresh) {
+  const c = $('map'), g = c.getContext('2d'), { road, map: b } = track.W, k = Math.min(276 / b.w, 176 / b.h), X = x => 150 + (x - b.x0 - b.w / 2) * k, Z = z => 100 + (z - b.z0 - b.h / 2) * k;
+  if (fresh) { mapBase = document.createElement('canvas'); mapBase.width = 300; mapBase.height = 200; const q = mapBase.getContext('2d'); q.lineJoin = 'round'; for (const [w, s] of [[13, 'rgba(12,15,18,.7)'], [6, '#fff']]) { q.beginPath(); for (let i = 0; i < road.n; i += 2) q.lineTo(X(road.x[i]), Z(road.z[i])); q.closePath(); q.lineWidth = w; q.strokeStyle = s; q.stroke(); } }
+  g.clearRect(0, 0, 300, 200); g.drawImage(mapBase, 0, 0); const dot = (d, col) => { const p = road.at(d.f); g.beginPath(); g.arc(X(p.x), Z(p.z), 10, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 3; g.strokeStyle = '#15171a'; g.stroke(); }; if (track.other) dot(track.other, '#7fd4ff'); dot(track.me, st.car.paint);
+}
+function hud(now) {
+  const i = track.info(), W = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; }; W('hTime', clock(i.time)); W('hLap', i.last ? `Lap ${i.lap}, last ${clock(i.last)}` : `Lap 1, ${CIRCUITS[st.circuit].name.toLowerCase()}`);
+  W('hGap', i.gap === null ? '' : Math.abs(i.gap) < 0.005 ? 'Level with your pinned car' : `${Math.abs(i.gap).toFixed(2)} s ${i.gap > 0 ? 'ahead of' : 'behind'} your pinned car`); $('hGap').className = i.gap > 0.005 ? 'up' : i.gap < -0.005 ? 'down' : '';
+  W('hSpeed', String(Math.round(i.kmh))); W('hGear', String(i.gear)); W('hDown', fmt(i.down)); $('hGas').style.height = i.gas * 100 + '%'; $('hBrake').style.height = i.brake * 100 + '%';
+  const t = i.brake > 0.1 ? `Braking at ${i.slow.toFixed(1)} g. Downforce helps the tyres bite.` : i.open && st.p.straight ? 'The flaps are locked flat, so there is less grip in the corners.' : i.open ? 'Flaps flat: less drag, more speed.' : i.turn > 1.2 ? `Cornering at ${i.turn.toFixed(1)} g. Flaps up for grip.` : i.gas === 1 ? 'Full power out of the corner.' : '';
+  if (t && t !== say.t && now - say.at > 1100) { say = { t, at: now }; W('hSay', t); } drawMap(); if (sound.on) sound.set(i, !held);
+}
+function changed(warm = 5) {
+  if (track?.on) { const k = st.circuit; leaveTrack(); waiting = k; }   // a new setup goes back to the tunnel to be measured, then straight out again
+  dirty = true; clearAverages(warm); sync(); }
 function look(k) { st.view = k; const g = { ...VIEWS[k][1] }; if (scene.w / scene.h < 1.7 && k === 'car') Object.assign(g, { w: 6.1, yaw: -0.32, pitch: 0.17, y: 0.6, x: 2.3 }); if (k === 'walk') setCut(false); else if (!st.cut) setCut(true); Object.assign(scene.goal, g); sync(); }
 function setCut(v) { st.cut = v; scene.setCut(v); sync(); }
 function toggle(k) { if (k in st.p) st.p[k] = !st.p[k]; else st[k] = !st[k]; air.roll = st.roll ? 1 : 0; air.wake = st.wake ? 0.3 : 0; changed(k === 'wake' || k === 'roll' ? 9 : 5); }
@@ -108,23 +143,27 @@ function controls() {
   $('restart').onclick = () => { air.reset(); clearAverages(9); }; $('speed').oninput = e => { st.speed = +e.target.value; $('speedOut').textContent = st.speed + ' km/h'; readout(); };
   $('pin').onclick = () => { if (!result || progress() < 1) { $('pinNote').textContent = 'Let the air settle first, then pin it.'; return; } st.pinned = result; $('pinNote').textContent = 'Pinned. Now change something and compare.'; readout(); };
   $('res').onchange = e => detail(+e.target.value);
-  on('cards', k => { if (k === 'pressure' || k === 'speed') { st.mode = k; look(k === 'speed' ? 'car' : 'rear'); } if (k === 'stall') { Object.assign(st.p, PRESETS['Stalled rear wing'], { straight: false }); changed(); st.mode = 'swirl'; look('rear'); } if (k === 'straight') { if (!st.p.straight) toggle('straight'); st.mode = 'smoke'; look('rear'); } if (k === 'wake') { if (!st.wake) toggle('wake'); st.mode = 'speed'; look('car'); } if (k === 'floor') { st.mode = 'speed'; look('floor'); } scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  on('cards', k => { leaveTrack(); if (k === 'pressure' || k === 'speed') { st.mode = k; look(k === 'speed' ? 'car' : 'rear'); } if (k === 'stall') { Object.assign(st.p, PRESETS['Stalled rear wing'], { straight: false }); changed(); st.mode = 'swirl'; look('rear'); } if (k === 'straight') { if (!st.p.straight) toggle('straight'); st.mode = 'smoke'; look('rear'); } if (k === 'wake') { if (!st.wake) toggle('wake'); st.mode = 'speed'; look('car'); } if (k === 'floor') { st.mode = 'speed'; look('floor'); } scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  btns(CAMS, 'cams'); on('cams', k => { track.view = k; track.orbit = 0; track.snap = true; trackSync(); }); $('go').onclick = () => waiting ? (waiting = null, readout()) : getOnTrack(st.circuit || 'street');
+  $('back').onclick = leaveTrack; $('swap').onclick = () => { const k = st.circuit === 'street' ? 'speed' : 'street'; launch(k); }; $('noise').onclick = () => { try { sound.toggle(); } catch { /* no audio here */ } trackSync(); }; $('fast').onclick = () => { track.fast = track.fast > 1 ? 1 : 2; trackSync(); }; $('hold').onclick = () => { held = !held; if (held) sound.hush(); trackSync(); };
+  document.querySelector('.watch').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) track.on ? launch(b.dataset.k) : getOnTrack(b.dataset.k); });
   const cv = $('tunnel'), pts = new Map(); let pinch = 0;
   const at = e => { const r = cv.getBoundingClientRect(); return scene.pick(e.clientX - r.left, e.clientY - r.top); };
-  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch { /* gone already */ } if (st.wand) smoke.wand = at(e); pinch = 0; });
+  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch { /* gone already */ } if (st.wand && !track.on) smoke.wand = at(e); pinch = 0; });
   cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { const k = clamp(pinch / d, 0.8, 1.25); scene.goal.w = clamp(scene.goal.w * k, 1, 9); scene.goal.h = clamp(scene.goal.h * k, 0.4, 3.4); } pinch = d; return; }
-    if (st.wand) { smoke.wand = at(e); return; } scene.goal.yaw = clamp(scene.goal.yaw - dx * 0.006, -2.6, 2.6); scene.goal.pitch = clamp(scene.goal.pitch + dy * 0.004, -0.03, 1.2); });
+    if (track.on) { track.orbit += dx * 0.006; return; } if (st.wand) { smoke.wand = at(e); return; } scene.goal.yaw = clamp(scene.goal.yaw - dx * 0.006, -2.6, 2.6); scene.goal.pitch = clamp(scene.goal.pitch + dy * 0.004, -0.03, 1.2); });
   const end = e => { pts.delete(e.pointerId); pinch = 0; if (smoke) smoke.wand = null; }; for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, end);
   cv.addEventListener('keydown', e => { const d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (!d) return; e.preventDefault(); scene.goal.yaw = clamp(scene.goal.yaw + d[0], -2.6, 2.6); scene.goal.pitch = clamp(scene.goal.pitch + d[1], -0.03, 1.2); });
 }
-function detail(res) { st.res = res; air.setup(res, startField); air.setShape(CarGeo.build(st.p, open).parts); air.reset(); const { nx, ny } = gridSize(res); $('cells').textContent = (Math.round(nx * ny / 1000) * 1000).toLocaleString('en-GB'); clearAverages(5); cap = 9; busy = []; sync(); }
+function detail(res) { if (track?.on) leaveTrack(); st.res = res; air.setup(res, startField); air.setShape(CarGeo.build(st.p, open).parts); air.reset(); const { nx, ny } = gridSize(res); $('cells').textContent = (Math.round(nx * ny / 1000) * 1000).toLocaleString('en-GB'); clearAverages(5); cap = 9; busy = []; sync(); }
 function fit() { const b = $('stage').getBoundingClientRect(); if (b.width && b.height) scene.resize(b.width, b.height, Math.min(devicePixelRatio || 1, phone ? 1.6 : 2)); }
 
 /* ---------- main loop ---------- */
 function frame(now, forced) {
   if (!forced) requestAnimationFrame(frame);
   const dt = clamp(now - last, 1, 100); last = now; avgMs += (dt - avgMs) * 0.06;
+  if (track.on) { if (!held) track.update(dt / 1000); track.render(); hud(now); return; }
   // feed the graphics chip as much air as it can handle, up to a comfortable slow-motion speed
   if (!forced && st.run) { busy.push(dt); if (busy.length >= 24) { const m = busy.sort((a, b) => a - b)[12]; busy = []; const top = 2.4 * air.res / AIR.U / 60; if (m < 21) cap = Math.min(top, cap * 1.25 + 1); else if (m > 27) cap = Math.max(3, cap * 0.75); if (m > 45 && cap <= 3 && air.res > 80 && ++slowFrames > 2) detail(80); } }
   const want = st.p.straight ? 1 : 0; if (open !== want) { open = want > open ? Math.min(1, open + dt / 450) : Math.max(0, open - dt / 450); dirty = true; }
@@ -139,9 +178,9 @@ function boot(saved) {
   if (saved && saved.p) { Object.assign(st.p, saved.p); for (const k of ['wake', 'roll', 'mode', 'speed']) if (k in saved) st[k] = saved[k]; }
   air.roll = st.roll ? 1 : 0; air.wake = st.wake ? 0.3 : 0; clearAverages(3); controls(); challenges(); fit(); $('speed').value = st.speed; $('speedOut').textContent = st.speed + ' km/h';
   scene.shape(st.p, 0); detail(st.res); smoke = new Smoke(air, phone ? [320, 256] : [512, 384]); smoke.advance(400, true); for (let i = 0; i < 36; i++) smoke.advance(Math.round(3.2 * air.res)); 
-  scene.sheet(air, smoke); setCut(true); paint(); look('car'); Object.assign(scene.view, scene.goal); document.fonts?.ready.then(paint);
+  track = new Track(scene); scene.sheet(air, smoke); setCut(true); paint(); look('car'); Object.assign(scene.view, scene.goal); document.fonts?.ready.then(paint);
   addEventListener('resize', () => { fit(); }); new ResizeObserver(fit).observe($('stage'));
-  window.tunnel = { st, scene, air, smoke, frame, readout, measure, progress, get acc() { return acc; } };
+  window.tunnel = { st, scene, track, launch, getOnTrack, setHeld: v => { held = v; },  air, smoke, frame, readout, measure, progress, get acc() { return acc; } };
   if (!window.STILL) { setInterval(readout, 350); requestAnimationFrame(frame); }
 }
 /* ---------- test readout: add ?test to the address ---------- */

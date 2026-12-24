@@ -22,7 +22,9 @@ Then open http://localhost:8000
 - `smoke.js`: the smoke
 - `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
 - `geo.js`: the car's side-on shape, shared by the solver and the 3D car
-- `laps.js`: lap times and top speed
+- `circuits.js`: the two circuits, shared by the lap model and the 3D world
+- `laps.js`: lap times, top speed and the speed at every point of a lap
+- `track.js`: Get on track (scenery, driving, cameras, ghost car and sound)
 - `calibration.js`, `start.js`: scaling figures and the airflow it opens with
 
 The air is a flat slice down the middle of the car, so the trends are meaningful but the kilograms are scaled. The page explains the limits.
