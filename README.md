@@ -1,1 +1,28 @@
-# wind-tunnel
+# F1 Wind Tunnel
+
+A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react.
+
+It is a plain web page with no build step. It needs a browser with WebGL 2.
+
+## Testing
+
+Add `?test` to the end of the address to show frame rate, detail level, graphics chip and any errors. Screenshot that if something goes wrong.
+
+To run it on a computer, start a small web server in this folder (opening `index.html` directly won't work):
+
+    python3 -m http.server 8000
+
+Then open http://localhost:8000
+
+## Files
+
+- `index.html`, `style.css`: the page
+- `app.js`: controls, numbers and the main loop
+- `sim.js`: the airflow solver, which runs on the graphics chip
+- `smoke.js`: the smoke
+- `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
+- `geo.js`: the car's side-on shape, shared by the solver and the 3D car
+- `laps.js`: lap times and top speed
+- `calibration.js`, `start.js`: scaling figures and the airflow it opens with
+
+The air is a flat slice down the middle of the car, so the trends are meaningful but the kilograms are scaled. The page explains the limits.

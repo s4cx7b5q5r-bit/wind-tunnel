@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 Wind Tunnel</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="F1 Tunnel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0c0f12">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="An interactive 3D wind tunnel with a pretend Formula 1 car. Change the front and rear wings, ride height and straight-line mode and watch live simulated smoke, speed, pressure and swirl react. Shows downforce, drag, top speed and lap times, with challenges and short explanations for children. Also: F1 CFD simulator, aerodynamics toy, airflow lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage" aria-label="Wind tunnel">
+    <canvas id="tunnel" tabindex="0" aria-label="3D view of the car in the wind tunnel. Drag to look around."></canvas>
+    <div class="head"><h1>F1 Wind Tunnel</h1><p id="slow">Starting the fan</p></div>
+    <div class="legend" id="legend" hidden><span id="lo"></span><i id="ramp"></i><span id="hi"></span></div>
+    <div class="tags" id="tags" aria-hidden="true"></div>
+    <div class="bar">
+      <div class="seg scroll" role="group" aria-label="What to show" id="modes"></div>
+      <div class="seg scroll" role="group" aria-label="Where to look" id="views"></div>
+      <div class="seg scroll" role="group" aria-label="Tools">
+        <button id="cut" aria-pressed="true">Cutaway</button><button id="wand" aria-pressed="false">Smoke wand</button><button id="arrows" aria-pressed="true">Force arrows</button><button id="play" aria-pressed="false">Pause</button><button id="restart">Restart air</button>
+      </div>
+    </div>
+    <div class="fail" id="fail" hidden></div>
+  </section>
+
+  <section class="numbers" aria-labelledby="hn">
+    <div class="row"><h2 id="hn">The numbers</h2><span class="pill" id="settle"><span id="settleText">Measuring</span><i><b id="settleBar"></b></i></span></div>
+    <label class="speed" for="speed"><span>Track speed</span><input type="range" id="speed" min="80" max="340" step="10" value="250"><output id="speedOut">250 km/h</output></label>
+    <dl class="stats" id="stats"></dl>
+    <div class="bars" id="bars" aria-label="Where the downforce comes from"></div>
+    <p class="fact" id="fact" aria-live="polite">Give it a few seconds. The air has to flow past the whole car before the numbers settle.</p>
+  </section>
+
+  <section class="setup" aria-labelledby="hs">
+    <h2 id="hs">Setup</h2>
+    <div class="chips" id="presets"></div>
+    <div class="sliders" id="sliders"></div>
+    <div class="switches" id="switches"></div>
+    <h3>Your car</h3>
+    <div class="own"><div class="paint" id="paint" role="group" aria-label="Paint colour"></div>
+      <label for="num">Number<input id="num" inputmode="numeric" maxlength="2" value="7"></label><label for="nam">Name on the side<input id="nam" maxlength="12" value="Air Lab"></label></div>
+  </section>
+
+  <section class="laps" aria-labelledby="hl">
+    <h2 id="hl">Lap time</h2>
+    <p>The same car on a twisty street track and a fast track with long straights. The flaps open by themselves on the straights, as in a real race. That makes the gaps small, so watch the hundredths.</p>
+    <div class="lap" id="laps"></div>
+    <div class="row pin"><button class="big" id="pin">Pin this setup</button><span id="pinNote">Pin a setup, then change something. Gains show in green and losses in red.</span></div>
+  </section>
+
+  <section class="challenges" aria-labelledby="hc">
+    <h2 id="hc">Challenges</h2>
+    <p>Change the setup and wait for "Settled". Clean air only, with the rolling road on.</p>
+    <ul id="challenges"></ul>
+  </section>
+</div>
+
+<main class="learn">
+  <h2>What's going on?</h2>
+  <p>Short explanations to read together. Each one has something to try.</p>
+  <div class="cards" id="cards"></div>
+  <h2>How real is this?</h2>
+  <div class="real">
+    <div>
+      <p>The air is a genuine fluid simulation, worked out live on your device's graphics chip with the lattice Boltzmann method, which professional engineers use too. It tracks <b id="cells">265,000</b> small squares of air and works out the push on every part of the car's surface. The wings you see in 3D are the exact shapes the air is flowing round.</p>
+      <p>What you can trust: which way things change, and why. More wing gives more downforce and more drag. Too much angle stalls. The rolling road matters. Following a car costs grip. All of that comes out of the simulation; none of it is scripted.</p>
+    </div>
+    <ul>
+      <li><b>It's one flat slice.</b> The air is simulated down the centre of the car only, like a sheet of laser light in a real tunnel. The 3D car around it is for looking at.</li>
+      <li><b>Side flow is approximated.</b> Real air also slips round the sides, so the slice lets pressure leak away sideways, feeds air in round the engine cover and helps it follow the ramp under the tail. Those are stand-ins.</li>
+      <li><b>The kilograms are scaled.</b> The default car is set to a plausible figure for a 2026 car. Teams keep their real numbers secret.</li>
+      <li><b>Wingtip drag is added by formula</b>, because wingtip swirls can't exist in a flat slice. Wheel and body drag is a fixed amount.</li>
+      <li><b>Real teams go further</b>, with 3D simulations of hundreds of millions of cells and tunnels using 60% scale models.</li>
+    </ul>
+  </div>
+  <label class="detail" for="res">Simulation detail <select id="res"><option value="80">Light, for phones</option><option value="96">Standard</option><option value="128">Ultra, for gaming PCs</option></select></label>
+</main>
+<script src="geo.js"></script>
+<script src="sim.js"></script>
+<script src="smoke.js"></script>
+<script src="laps.js"></script>
+<script src="calibration.js"></script>
+<script src="start.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
