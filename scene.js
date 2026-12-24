@@ -1,6 +1,6 @@
 /* The 3D wind tunnel: car, room, lights, smoke sheet and camera. The wings, floor and body are built from the same outlines the air simulation uses. */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { Film, sky } from './film.js?v=4';
+import { Film, sky } from './film.js?v=5';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
 function table(rows) { return x => { if (x <= rows[0][0]) return rows[0][1]; for (let i = 1; i < rows.length; i++) if (x <= rows[i][0]) { const [a, p] = rows[i - 1], [b, q] = rows[i]; let t = (x - a) / (b - a); t = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return p + (q - p) * t; } return rows[rows.length - 1][1]; }; }

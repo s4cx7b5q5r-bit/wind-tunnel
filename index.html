@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -31,9 +31,13 @@
       <div class="dash"><div class="spd"><b id="hSpeed">0</b><span>km/h</span></div><div class="gear" id="hGear">1</div><div class="pedals"><i><b id="hGas"></b></i><i class="br"><b id="hBrake"></b></i></div><div class="load"><b id="hDown">0</b><span>kg of downforce</span></div></div>
       <p id="hSay" aria-live="off"></p>
     </div>
+    <div class="finish" id="finish" role="status" hidden>
+      <b id="fTime"></b><p id="fGap"></p><div class="split" id="fSplit"></div><p id="fTip"></p>
+      <div class="acts"><button id="tune">Change the setup</button><button id="again">Keep driving</button></div>
+    </div>
     <div class="bar" id="trackBar" hidden>
       <div class="seg scroll" role="group" aria-label="Camera" id="cams"></div>
-      <div class="seg scroll" role="group" aria-label="On track"><button id="back">Back to the tunnel</button><button id="swap">Other circuit</button><button id="noise" aria-pressed="false">Sound</button><button id="fast" aria-pressed="false">Double speed</button><button id="hold" aria-pressed="false">Pause</button></div>
+      <div class="seg scroll" role="group" aria-label="On track"><button id="back">Back to the tunnel</button><button id="skip">Skip to the finish</button><button id="swap">Other circuit</button><button id="noise" aria-pressed="false">Sound</button><button id="fast" aria-pressed="false">Double speed</button><button id="hold" aria-pressed="false">Pause</button></div>
     </div>
     <div class="bar" id="tunnelBar">
       <div class="seg scroll" role="group" aria-label="What to show" id="modes"></div>
@@ -64,11 +68,14 @@
   </section>
 
   <section class="laps" aria-labelledby="hl">
-    <h2 id="hl">Lap time</h2>
-    <p>The same car on a twisty street track and a fast track with long straights. The flaps open by themselves on the straights, as in a real race. That makes the gaps small, so watch the hundredths.</p>
-    <div class="lap" id="laps"></div>
-    <div class="watch"><button data-k="street">Watch the street lap</button><button data-k="speed">Watch the fast lap</button></div>
-    <div class="row pin"><button class="big" id="pin">Pin this setup</button><span id="pinNote">Pin a setup, then change something. Gains show in green and losses in red.</span></div>
+    <h2 id="hl">Lap times</h2>
+    <p>Take your setup out for a timed lap. The driver is equally quick every time, so any difference comes from your changes.</p>
+    <div class="which" role="group" aria-label="Circuit" id="which"></div>
+    <p id="about"></p>
+    <button class="big prime" id="runLap">Run a timed lap</button>
+    <ol class="board" id="board"></ol>
+    <p id="boardNote"></p>
+    <button class="plain" id="clear" hidden>Clear these laps</button>
   </section>
 
   <section class="challenges" aria-labelledby="hc">
@@ -92,20 +99,20 @@
       <li><b>It's one flat slice.</b> The air is simulated down the centre of the car only, like a sheet of laser light in a real tunnel. The 3D car around it is for looking at.</li>
       <li><b>Side flow is approximated.</b> Real air also slips round the sides, so the slice lets pressure leak away sideways, feeds air in round the engine cover and helps it follow the ramp under the tail. Those are stand-ins.</li>
       <li><b>The kilograms are scaled.</b> The default car is set to a plausible figure for a 2026 car. Teams keep their real numbers secret.</li>
-      <li><b>Lap times are a simple model.</b> On track the car follows a fixed line at the speed its grip, drag and power allow. The circuits are made up.</li>
+      <li><b>Lap times are a simple model.</b> The car follows a fixed line at the speed its grip, drag, power and front-to-back balance allow. Real teams could also hide some imbalance with the suspension. The circuits are made up.</li>
       <li><b>Wingtip drag is added by formula</b>, because wingtip swirls can't exist in a flat slice. Wheel and body drag is a fixed amount.</li>
       <li><b>Real teams go further</b>, with 3D simulations of hundreds of millions of cells and tunnels using 60% scale models.</li>
     </ul>
   </div>
-  <label class="detail" for="res">Simulation detail <select id="res"><option value="80">Light, for phones</option><option value="96">Standard</option><option value="128">Ultra, for gaming PCs</option></select></label>
+  <label class="detail" for="res">Simulation detail (each level keeps its own lap times) <select id="res"><option value="80">Light, for phones</option><option value="96">Standard</option><option value="128">Ultra, for gaming PCs</option></select></label>
 </main>
-<script src="geo.js?v=4"></script>
-<script src="sim.js?v=4"></script>
-<script src="smoke.js?v=4"></script>
-<script src="circuits.js?v=4"></script>
-<script src="laps.js?v=4"></script>
-<script src="calibration.js?v=4"></script>
-<script src="start.js?v=4"></script>
-<script type="module" src="app.js?v=4"></script>
+<script src="geo.js?v=5"></script>
+<script src="sim.js?v=5"></script>
+<script src="smoke.js?v=5"></script>
+<script src="circuits.js?v=5"></script>
+<script src="laps.js?v=5"></script>
+<script src="calibration.js?v=5"></script>
+<script src="start.js?v=5"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

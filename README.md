@@ -1,6 +1,6 @@
 # F1 Wind Tunnel
 
-A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react.
+A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react, then run timed laps on two circuits to find the fastest setup.
 
 It is a plain web page with no build step. It needs a browser with WebGL 2.
 
@@ -17,19 +17,21 @@ Then open http://localhost:8000
 ## Files
 
 - `index.html`, `style.css`: the page
-- `app.js`: controls, numbers and the main loop
+- `app.js`: controls, numbers, the lap board and the main loop
 - `sim.js`: the airflow solver, which runs on the graphics chip
 - `smoke.js`: the smoke
 - `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
 - `film.js`: the camera look (motion blur, glow, film colours) and the photo skies
-- `img/`: skies, trees, road, grass, gravel and building textures
+- `img/`: skies, trees, road, grass and gravel textures
 - `geo.js`: the car's side-on shape, shared by the solver and the 3D car
 - `circuits.js`: the two circuits, shared by the lap model and the 3D world
-- `laps.js`: lap times, top speed and the speed at every point of a lap
+- `laps.js`: the lap model: grip, balance, drag, power and the speed at every point of a lap
 - `track.js`: Get on track (scenery, driving, cameras, ghost car and sound)
 - `calibration.js`, `start.js`: scaling figures and the airflow it opens with
 
 The air is a flat slice down the middle of the car, so the trends are meaningful but the kilograms are scaled. The page explains the limits.
+
+Lap times are kept in the browser on each device. Each simulation detail level keeps its own.
 
 ## Credits
 

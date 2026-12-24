@@ -1,9 +1,10 @@
-/* The two made-up circuits. Each is a loop of corner points [x, z, corner radius] in metres, driven in order. The lap model and the 3D world both use these. */
+/* The two made-up circuits. Each is a loop of corner points [x, z, corner radius] in metres, driven in order.
+   Straights longer than `flat` metres are straight mode zones, where the flaps lie flat; the fast circuit has none, so drag counts all the way round. The lap model and the 3D world both use these. */
 const CIRCUITS = {
-  street: { name: 'Street circuit', width: 11, points: [
-    [560, 0, 34], [60, 0, 26], [20, 34, 26], [-330, 34, 24], [-352, -70, 26], [-520, -92, 15], [-500, -250, 40],
-    [-250, -300, 60], [-190, -440, 36], [40, -520, 70], [190, -500, 18], [215, -400, 13], [120, -350, 13], [120, -250, 20], [330, -190, 62], [380, -110, 42], [570, -130, 24]] },
-  speed: { name: 'Fast circuit', width: 14, points: [
+  gp: { name: 'Grand Prix circuit', width: 14, flat: 450, points: [
+    [660, 0, 75], [-430, 0, 28], [-395, -150, 60], [-640, -235, 95], [-770, -470, 130], [-540, -660, 150], [-330, -545, 130], [-110, -690, 105],
+    [90, -590, 22], [-60, -330, 62], [90, -205, 42], [420, -330, 170], [560, -620, 30], [800, -560, 90], [850, -200, 120]] },
+  speed: { name: 'Fast circuit', width: 14, flat: Infinity, points: [
     [1010, 0, 30], [-430, 0, 17], [-462, 42, 18], [-900, 42, 420], [-1080, -470, 460], [-880, -790, 17], [-820, -765, 17], [-560, -890, 24], [-420, -720, 22],
     [250, -650, 24], [300, -600, 24], [380, -625, 26], [1230, -540, 32]] },
 };
@@ -25,6 +26,8 @@ function buildCircuit(c) {
     const g = segs[i], u = s - base, h = g.h + g.k * u;
     pts.push(g.k ? { x: g.x + (Math.sin(h) - Math.sin(g.h)) / g.k, z: g.z - (Math.cos(h) - Math.cos(g.h)) / g.k, k: g.k, L: g.L, u } : { x: g.x + Math.cos(h) * u, z: g.z + Math.sin(h) * u, k: 0, L: g.L, u });
   }
+  // mark the corners and their braking zones, to split a lap into corners and straights
+  const back = Math.round(90 / ds); for (let j = 0; j < N; j++) if (pts[j].k) for (let q = 0; q <= back; q++) pts[(j - q + N) % N].c = 1;
   return { ...c, segs, len, ds, pts };
 }
 const TRACKS = {}; for (const k in CIRCUITS) TRACKS[k] = buildCircuit(CIRCUITS[k]);
