@@ -35,7 +35,7 @@ const CarGeo = (() => {
   }
 
   const AXLE = { front: 0.98, rear: 4.38, r: 0.355 };
-  const DEFAULTS = { fwMain: 3, fwFlap: 22, rwMain: 6, rwFlap: 24, straight: false, gurney: false, ride: 45, rake: 0.9 };
+  const DEFAULTS = { fwMain: 3, fwFlap: 22, rwMain: 6, rwFlap: 24, straight: false, gurney: false, ride: 45, rake: 0.9, hat: '' };
   const TK = Math.tan(12.5 * D2R);
   const FLOOR = { x0: 1.42, kick: 3.88, x1: 4.78, th: 0.05 };
 
@@ -87,7 +87,7 @@ const CarGeo = (() => {
   }
   function build(p, open) {
     if (open === undefined) open = p.straight ? 1 : 0;
-    return { parts: [{ comp: 3, poly: floor(p) }, { comp: 2, poly: body(p) }, ...wings(p, open)] };
+    return { parts: [{ comp: 3, poly: floor(p) }, { comp: 2, poly: body(p) }, ...wings(p, open), ...(p.hat && typeof DAFT !== 'undefined' && DAFT.THINGS[p.hat] ? DAFT.parts(p.hat, DAFT.ride(p.hat)) : [])] };
   }
   return { build, wings, body, floor, floorY, DEFAULTS, AXLE, FLOOR, TOP };
 })();

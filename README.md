@@ -1,6 +1,6 @@
 # F1 Wind Tunnel
 
-A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react, then run timed laps on two circuits to find the fastest setup.
+A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react, then run timed laps on two circuits, in sun, rain or wind, to find the fastest setup. Or put a rubber duck in the tunnel and blow it away.
 
 It is a plain web page with no build step. It needs a browser with WebGL 2.
 
@@ -21,6 +21,8 @@ Then open http://localhost:8000
 - `sim.js`: the airflow solver, which runs on the graphics chip
 - `smoke.js`: the smoke
 - `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
+- `daft.js`, `play.js`: the daft things, their noises and the picture-button mode for little ones
+- `jobs.js`: the jobs and their star targets
 - `film.js`: the camera look (motion blur, glow, film colours) and the photo skies
 - `img/`: skies, trees, road, grass and gravel textures
 - `geo.js`: the car's side-on shape, shared by the solver and the 3D car

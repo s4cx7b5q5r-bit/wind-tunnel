@@ -1,6 +1,6 @@
 /* The 3D wind tunnel: car, room, lights, smoke sheet and camera. The wings, floor and body are built from the same outlines the air simulation uses. */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { Film, sky } from './film.js?v=5';
+import { Film, sky } from './film.js?v=6';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
 function table(rows) { return x => { if (x <= rows[0][0]) return rows[0][1]; for (let i = 1; i < rows.length; i++) if (x <= rows[i][0]) { const [a, p] = rows[i - 1], [b, q] = rows[i]; let t = (x - a) / (b - a); t = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return p + (q - p) * t; } return rows[rows.length - 1][1]; }; }
@@ -176,7 +176,29 @@ for (const sd of [1, -1]) { const h = new THREE.Shape([[4.42, 0.44], [4.56, 0.42
     for (let i = 0; i <= n; i++) { const x = lerp(F.x0, F.x1, i / n), y = CarGeo.floorY(p, x), w = fw(x), t = 0.028; for (const [z, yy] of [[-w, y], [w, y], [w, y + t], [-w, y + t]]) { pos.push(x, yy, z); uv.push(x * 6, z * 6); } if (i < n) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + (k + 1) % 4; idx.push(a, b, a + 4, b, b + 4, a + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); this.mesh(g.toNonIndexed(), M.floor, D); D.children[D.children.length - 1].geometry.computeVertexNormals();
     for (const sd of [1, -1]) for (const z of [0.2, 0.505]) { const o = []; for (let i = 0; i <= 12; i++) { const x = lerp(3.95, 4.78, i / 12); o.push([x, CarGeo.floorY(p, x)]); } const lo = [[4.78, 0.09 + p.ride / 1000 * 0.6], [3.95, CarGeo.floorY(p, 3.95) - 0.004]]; const s = this.span([...o, ...lo], sd * z - 0.004, sd * z + 0.004, 1); this.mesh(s.g, this.half(M.carbon), D); }
-    this.upper.position.y = p.ride / 1000 - 0.045;
+    this.upper.position.y = p.ride / 1000 - 0.045; this.passenger(p.hat);
+  }
+  /* ---------- daft things: the 3D twin of the outlines in daft.js ---------- */
+  daftModel(id, cutaway) {
+    const G = new THREE.Group(), top = G.userData.top = new THREE.Group(), T = DAFT.THINGS[id], mats = {}; G.add(top); const half = m => cutaway ? this.half(m) : m;
+    const mat = (c, o = {}) => mats[c + JSON.stringify(Object.keys(o))] || (mats[c + JSON.stringify(Object.keys(o))] = half(this.mat({ color: c, roughness: 0.38, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide, ...o })));
+    const put = (g, m, q, x = 0, y = 0, z = 0) => { const e = this.mesh(g, m, q.k ? top : G); e.position.set(x, y, z); return e; }, pts = (list, z = 0) => DAFT.curve(list).map(p => V(p[0], p[1], (p[2] || 0) + z));
+    for (const q of T.solids) {
+      if (q.ball) { const [x, y, z, a, b, c, col] = q.ball, e = put(new THREE.SphereGeometry(1, 40, 28), mat(col), q, x, y, z); e.scale.set(a, b, c); }
+      else if (q.tube) { const c = DAFT.curve(q.tube[0].map((p, i) => [...p, q.tube[1][i]])), pos = [], idx = [], n = 20; c.forEach(([x, y, rad], i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; pos.push(x + nx * Math.cos(t) * rad, y + ny * Math.cos(t) * rad, Math.sin(t) * rad); if (i < c.length - 1) { const d = i * n + k, e = i * n + (k + 1) % n; idx.push(d, e, d + n, e, e + n, d + n); } } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); put(g, mat(q.tube[2]), q, 0, 0, q.z || 0); for (const e of [c[0], c[c.length - 1]]) put(new THREE.SphereGeometry(e[2], 18, 14), mat(q.tube[2]), q, e[0], e[1], q.z || 0); }
+      else if (q.spin) { const e = put(new THREE.LatheGeometry(DAFT.profile(q).map(p => new THREE.Vector2(...p)), 56), q.waffle ? mat('#ffffff', { map: this.waffle || (this.waffle = this.canvasTex(256, 256, g => { g.fillStyle = q.c; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#a86c2c'; g.lineWidth = 7; for (let i = -256; i < 512; i += 43) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 256); g.moveTo(i + 128, 0); g.lineTo(i, 256); g.stroke(); } }, [3, 1])), clearcoat: 0 }) : mat(q.c), q); e.rotation.y = 0.3; }
+      else if (q.turn) { const c = q.thick ? DAFT.curve(q.turn, 5) : DAFT.profile(q), shell = (cc, a, b, col) => { const g = new THREE.LatheGeometry(cc.map(([x, rad]) => new THREE.Vector2(Math.max(0, rad), -x)), Math.max(3, Math.round(56 * (b - a))), a * Math.PI * 2, (b - a) * Math.PI * 2); g.rotateZ(Math.PI / 2); const e = put(g, mat(col), q); e.scale.z = q.flat || 1; }; if (q.c2) for (let i = 0; i < 8; i++) shell(c, i / 8, (i + 1) / 8, i % 2 ? q.c : q.c2); else shell(c, 0, 1, q.c); }
+      else if (q.slab) { const b = q.round || 0.012, g = new THREE.ExtrudeGeometry(new THREE.Shape(q.slab[0].map(p => new THREE.Vector2(...p))), { depth: q.slab[1] - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: 4 }); put(g, mat(q.slab[2]), q, 0, 0, -q.slab[1] / 2 + b); }
+      else if (q.line) put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts(q.line)), 24, q.r, 8), mat(q.c), q);
+    }
+    return G;
+  }
+  // seat a passenger on the engine cover
+  passenger(id) {
+    if (this.hatId === (id || '')) return; this.hatId = id || ''; if (this.hat) this.upper.remove(this.hat); this.hat = null; if (!id || !DAFT.THINGS[id]) return;
+    const all = this.hats || (this.hats = {}); if (!all[id]) { const g = all[id] = new THREE.Group(), m = this.daftModel(id, true), at = DAFT.ride(id); m.position.set(at.x, at.y, 0); m.scale.setScalar(at.s); g.add(m); const caps = g.userData.caps = []; for (const q of DAFT.THINGS[id].solids) { const col = q.c2 || q.c || (q.ball ? q.ball[6] : (q.tube || q.slab || [])[2]); for (const p of DAFT.outlinesOf(q)) { const e = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(at.x + x * at.s, at.y + y * at.s)))), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(0.55), side: THREE.DoubleSide })); e.position.z = 0.015; caps.push(e); g.add(e); } } }
+    this.hat = all[id]; for (const e of this.hat.userData.caps) e.visible = this.cutting; this.upper.add(this.hat);
   }
   // real speed: rims and tyre lettering smear, and the brakes glow
   wheelLook(fast, heat) { const [sm, rm] = this.wheelMats; if (fast !== this.wasFast) { this.wasFast = fast; sm.map = fast ? this.sideBlur : this.sideTex; rm.map = fast ? this.rimBlur : this.rimTex; } rm.emissiveIntensity = heat; }
@@ -228,7 +250,7 @@ for (const sd of [1, -1]) { const h = new THREE.Shape([[4.42, 0.44], [4.56, 0.42
     o[1] = mk('#ffffff'); o[3] = mk('#ffffff'); o[4] = mk('#ffffff'); o.drag = mk('#58c7ff'); return o;
   }
   setArrow(k, x, y, len, dir) { const g = this.arrows[k]; if (!len || Math.abs(len) < 0.05) { g.visible = false; return; } g.visible = true; g.position.set(x, y, 0.06); const L = Math.abs(len), [a, b] = g.children; a.scale.y = L; a.position.y = L / 2; b.position.y = L + 0.05; g.rotation.z = dir === 'x' ? -Math.PI / 2 : len > 0 ? Math.PI : 0; }
-  setCut(v) { this.cutting = v; for (const m of this.mats) { m.clippingPlanes = v ? [this.cut] : []; m.needsUpdate = true; } for (const c of this.caps || []) c.visible = v; }
+  setCut(v) { this.cutting = v; for (const m of this.mats) { m.clippingPlanes = v ? [this.cut] : []; m.needsUpdate = true; } for (const c of [...this.caps || [], ...this.hat ? this.hat.userData.caps : []]) c.visible = v; }
   resize(w, h, dpr) { this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dpr = dpr; this.w = w; this.h = h; }
   look() {
     const v = this.view, g = this.goal; for (const k in v) v[k] += (g[k] - v[k]) * this.ease;

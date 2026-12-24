@@ -60,7 +60,7 @@ class AirSim {
       return { t, f };
     });
     this.cur = 0;
-    this.aux = this.tex(nx, ny, gl.RGBA32F, this.makeAux());
+    this.aux = this.tex(nx, ny, gl.RGBA32F, this.makeAux()); this.auxFor = false;
     this.solidTex = this.tex(nx, ny, gl.RGBA8, new Uint8Array(4 * nx * ny));
     this.startTex = this.tex(start.nx, start.ny, gl.RGBA32F, start.data);
     this.listTex = null;
@@ -82,6 +82,13 @@ class AirSim {
   }
   // Stand-ins for what a flat slice can't show. x: pressure leaking off sideways. y > 0: air wrapping round the engine cover;
   // y < 0: edge swirls steering air up the diffuser. z: relaxation time. w: turbulence and friction factor under the floor.
+  // daft things sit alone in the middle of the tunnel: swap the car's helpers for a little plain side relief
+  alone(v) { if (this.auxFor === v) return; this.auxFor = v; this.gl.deleteTexture(this.aux); this.aux = this.tex(this.nx, this.ny, this.gl.RGBA32F, v ? this.plainAux() : this.makeAux()); }
+  plainAux() {
+    const { res, nx, ny } = this, a = this.makeAux(), c01 = v => Math.max(0, Math.min(1, v));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = 4 * (j * nx + i), x = GRID.X0 + (i + 0.5) / res, y = (j - 0.5) / res; a[q] = 3 / res * c01((x - 0.6) / 0.5) * c01((4.6 - x) / 0.6) * c01((2.3 - y) / 0.5); a[q + 1] = 0; a[q + 3] = 1; }
+    return a;
+  }
   makeAux() {
     const { res, nx, ny } = this, a = new Float32Array(4 * nx * ny), c01 = v => Math.max(0, Math.min(1, v)), U = AIR.U;
     const tau0 = 3 * U * 5 * res / AIR.Re + 0.5;
@@ -116,7 +123,7 @@ class AirSim {
         for (let m = 1; m < 9; m++) { const v = S[q - EX[m] - EY[m] * nx]; if (v && v !== 10) { cn++; comps.add(v); } }
         for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= 10 && y + b > 0) { const v = S[q + b * nx + a]; if (v && v !== 10) { gx -= a; gy -= b; } }
         const h = Math.hypot(gx, gy), cf = cn > 4 ? 0 : Math.max(0, Math.min(1, (h - 8) / 10));
-        out[4 * q + 1] = Math.round(127.5 + 127.5 * (h ? gx / h : 0)); out[4 * q + 2] = Math.round(127.5 + 127.5 * (h ? gy / h : 0)); out[4 * q + 3] = 1 + Math.round(cf * 254);
+        out[4 * q + 1] = Math.round(127.5 + 127.5 * (h ? gx / h : 0)); out[4 * q + 2] = Math.round(127.5 + 127.5 * (h ? gy / h : 0)); out[4 * q + 3] = 1 + Math.round(comps.has(5) ? 0 : cf * 254);   // rough surfaces on the daft things
         for (const v of comps) list.push(x, y, v, 0);
       }
     }
@@ -138,9 +145,9 @@ class AirSim {
     for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(k);
     gl.colorMask(true, true, true, true);
   }
-  reset() {
-    const gl = this.gl; this.begin();
-    this.bind(this.progInit, [['uStart', this.startTex], ['uSolid', this.solidTex]]);
+  reset(plain) {
+    const gl = this.gl; if (plain && !this.evenTex) this.evenTex = this.tex(2, 2, gl.RGBA32F, new Float32Array([AIR.U, 0, 0, 0, AIR.U, 0, 0, 0, AIR.U, 0, 0, 0, AIR.U, 0, 0, 0])); this.begin();
+    this.bind(this.progInit, [['uStart', plain ? this.evenTex : this.startTex], ['uSolid', this.solidTex]]);
     gl.uniform2f(this.progInit.u.uSize, this.nx, this.ny);
     gl.viewport(0, 0, this.nx, this.ny);
     for (const s of this.state) { gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -190,7 +197,7 @@ class AirSim {
       this.samples.shift(); gl.deleteSync(s.sync);
       const d = new Float32Array(s.rows * this.LW * 4);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, s.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(s.buf);
-      const q = 0.5 * AIR.U * AIR.U * this.res, r = { down: [0, 0, 0, 0, 0], drag: [0, 0, 0, 0, 0], moment: 0, steps: s.steps };
+      const q = 0.5 * AIR.U * AIR.U * this.res, r = { down: [0, 0, 0, 0, 0, 0], drag: [0, 0, 0, 0, 0, 0], moment: 0, steps: s.steps };
       let ok = true;
       for (let i = 0; i < s.count; i++) {
         const c = s.list[4 * i + 2], fx = d[4 * i] / q, fy = d[4 * i + 1] / q;
@@ -281,7 +288,8 @@ AirSim.FORCE = AirSim.LIB + `
 uniform sampler2D uList; out vec4 o;
 void main(){
   vec4 c = texelFetch(uList,ivec2(gl_FragCoord.xy),0); if(c.z < .5){ o = vec4(0); return; }
-  ivec2 p = ivec2(c.xy); vec2 us = wallSpeed(texelFetch(uSolid,p,0), texelFetch(uC,p,0).zw, texelFetch(uAux,p,0).w), F = vec2(0);
+  ivec2 p = ivec2(c.xy); if(c.z > 4.5){ vec2 P = vec2(0); float d = texelFetch(uC,p,0).y/3.; for(int k=1;k<5;k++) if(comp(p-E[k]) == c.z) P -= vec2(E[k])*d; o = vec4(P,0,1); return; }   // lumpy shapes: add up the pressure on each face
+  vec2 us = wallSpeed(texelFetch(uSolid,p,0), texelFetch(uC,p,0).zw, texelFetch(uAux,p,0).w), F = vec2(0);
   for(int k=1;k<9;k++) if(comp(p-E[k]) == c.z) F -= vec2(E[k])*(2.*pop(OP[k],p)+6.*W[k]*dot(vec2(E[k]),us));
   o = vec4(F,0,1);
 }`;
