@@ -1,5 +1,5 @@
-import { Scene } from './scene.js?v=2';
-import { Track, Sound } from './track.js?v=2';
+import { Scene } from './scene.js?v=4';
+import { Track, Sound } from './track.js?v=4';
 const $ = id => document.getElementById(id), G = CAR.g, RHO = CAR.rho, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n).toLocaleString('en-GB');
 const PRESETS = { 'Balanced': {}, 'Monaco: big wings': { fwMain: 6, fwFlap: 32, rwMain: 9, rwFlap: 32, gurney: true }, 'Monza: skinny wings': { fwMain: 2, fwFlap: 14, rwMain: 1, rwFlap: 6 }, 'Stalled rear wing': { rwMain: 16, rwFlap: 44 } };
@@ -22,7 +22,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
 
 const phone = matchMedia('(max-width: 960px)').matches || matchMedia('(pointer: coarse)').matches;
 const st = { p: { ...CarGeo.DEFAULTS }, wake: false, roll: true, mode: 'smoke', view: 'car', cut: true, wand: false, arrows: true, run: true, speed: 250, res: phone ? 80 : 96, pinned: null, clean: null, done: store.get('f1tunnel-challenges', {}) || {}, car: { paint: PAINTS[0], num: '7', name: 'Air Lab', ...store.get('f1tunnel-car', {}) } };
-let scene, air, smoke, open = 0, dirty = true, lastShape = 0, cap = 9, slowFrames = 0, last = 0, avgMs = 16, acc, result = null, rate = 2.2, busy = [], track, sound = new Sound(), waiting = null, held = false, say = { t: '', at: 0 };
+let scene, air, smoke, open = 0, dirty = true, lastShape = 0, cap = 9, slowFrames = 0, last = 0, avgMs = 16, acc, result = null, rate = 2.2, busy = [], track, sound = new Sound(), waiting = null, held = false, loading = false, sharp = 1, pace = [], paced = 0, say = { t: '', at: 0 };
 
 function fail(t) { $('fail').hidden = false; $('fail').innerHTML = ''; const p = document.createElement('p'); p.textContent = t; $('fail').append(p); $('slow').textContent = ''; }
 const startField = (() => { const s = atob(START.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const q = new Uint16Array(u.buffer), n = START.nx * START.ny, d = new Float32Array(4 * n); for (let i = 0; i < n; i++) { d[4 * i] = (q[i] / 65535 - 0.5) * 0.6; d[4 * i + 1] = (q[n + i] / 65535 - 0.5) * 0.6; d[4 * i + 2] = (q[2 * n + i] / 65535 - 0.5) * 0.4; } return { nx: START.nx, ny: START.ny, data: d }; })();
@@ -46,7 +46,7 @@ function diff(now, was, unit, upGood, dp = 0) { const d = now - was; if (Math.ab
 function readout() {
   const p = progress(), done = p >= 1, m = result = measure(), b = st.pinned;
   $('settle').classList.toggle('done', done && st.run); $('settleText').textContent = !st.run ? 'Paused' : done ? 'Settled' : 'Measuring'; $('settleBar').style.width = p * 100 + '%'; $('stats').classList.toggle('dim', !done);
-  const real = st.speed / 3.6; if (waiting && done && m && !track.on) launch(waiting); $('go').textContent = waiting ? 'Measuring' : 'Get on track'; $('slow').textContent = waiting ? 'The car goes out as soon as the air settles' : st.run ? `Slow motion: ${Math.max(1, Math.round(real / Math.max(0.05, rate)))} times slower than ${st.speed} km/h` : 'Paused';
+  const real = st.speed / 3.6; if (waiting && done && m && !track.on) launch(waiting); if (!loading) $('go').textContent = waiting ? 'Measuring' : 'Get on track'; $('slow').textContent = waiting ? 'The car goes out as soon as the air settles' : st.run ? `Slow motion: ${Math.max(1, Math.round(real / Math.max(0.05, rate)))} times slower than ${st.speed} km/h` : 'Paused';
   const dash = '–', rows = [
     ['Downforce', m && fmt(kg(m.ClA)), 'kg', m && b ? diff(kg(m.ClA), kg(b.ClA), ' kg', true) : [`at ${st.speed} km/h`, '']], ['Drag', m && fmt(kg(m.CdA)), 'kg', m && b ? diff(kg(m.CdA), kg(b.CdA), ' kg', false) : ['air pushing the car back', '']],
     ['Efficiency', m && (m.ClA / m.CdA).toFixed(2), '', m && b ? diff(m.ClA / m.CdA, b.ClA / b.CdA, '', true, 2) : ['downforce ÷ drag', '']], ['Balance', m && Math.round(m.front * 100), '%', ['of downforce on the front tyres', '']],
@@ -95,13 +95,13 @@ function getOnTrack(k) {
 }
 function launch(k) {
   waiting = null; const m = measure(); if (!m) return; st.circuit = k; $('go').textContent = 'Loading the circuit'; labels(null);
-  requestAnimationFrame(() => setTimeout(() => {   // let the button text show before the heavy lifting
-    track.start(k, m, st.pinned); held = false; say = { t: '', at: 0 }; if (sound.on) sound.set(track.info(), true);
+  requestAnimationFrame(() => setTimeout(async () => {   // let the button text show before the heavy lifting
+    if (loading) return; loading = true; try { await track.start(k, m, st.pinned); } catch (e) { console.error(e); loading = false; $('go').textContent = 'Try again'; $('slow').textContent = 'The circuit did not load. Check the connection.'; waiting = null; return; } loading = false; held = false; say = { t: '', at: 0 }; if (sound.on) sound.set(track.info(), true);
     for (const [id, h] of [['hud', 0], ['trackBar', 0], ['tunnelBar', 1], ['go', 1], ['tags', 1]]) $(id).hidden = !!h; $('stage').classList.add('racing'); fit(); drawMap(true); trackSync(); scrollTo({ top: 0, behavior: 'smooth' });
   }, 30));
 }
 function leaveTrack() {
-  if (!track.on) return; track.stop(); sound.hush(); dirty = true; setCut(st.cut); for (const [id, h] of [['hud', 1], ['trackBar', 1], ['tunnelBar', 0], ['go', 0], ['tags', 0]]) $(id).hidden = !!h; $('stage').classList.remove('racing'); fit(); sync(); readout();
+  if (!track.on) return; track.stop(); sharp = 1; paced = 0; pace = []; scene.film.blurOn = true; sound.hush(); dirty = true; setCut(st.cut); for (const [id, h] of [['hud', 1], ['trackBar', 1], ['tunnelBar', 0], ['go', 0], ['tags', 0]]) $(id).hidden = !!h; $('stage').classList.remove('racing'); fit(); sync(); readout();
 }
 function trackSync() { for (const b of $('cams').children) press(b, b.dataset.k === track.view); press($('noise'), !!sound.on); press($('fast'), track.fast > 1); press($('hold'), held); $('hold').textContent = held ? 'Play' : 'Pause'; $('swap').textContent = st.circuit === 'street' ? 'Fast circuit' : 'Street circuit'; }
 let mapBase = null;
@@ -157,13 +157,17 @@ function controls() {
   cv.addEventListener('keydown', e => { const d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (!d) return; e.preventDefault(); scene.goal.yaw = clamp(scene.goal.yaw + d[0], -2.6, 2.6); scene.goal.pitch = clamp(scene.goal.pitch + d[1], -0.03, 1.2); });
 }
 function detail(res) { if (track?.on) leaveTrack(); st.res = res; air.setup(res, startField); air.setShape(CarGeo.build(st.p, open).parts); air.reset(); const { nx, ny } = gridSize(res); $('cells').textContent = (Math.round(nx * ny / 1000) * 1000).toLocaleString('en-GB'); clearAverages(5); cap = 9; busy = []; sync(); }
-function fit() { const b = $('stage').getBoundingClientRect(); if (b.width && b.height) scene.resize(b.width, b.height, Math.min(devicePixelRatio || 1, phone ? 1.6 : 2)); }
+function fit() { const b = $('stage').getBoundingClientRect(); if (b.width && b.height) scene.resize(b.width, b.height, Math.min(devicePixelRatio || 1, phone ? 1.6 : 2) * sharp); }
 
 /* ---------- main loop ---------- */
 function frame(now, forced) {
   if (!forced) requestAnimationFrame(frame);
   const dt = clamp(now - last, 1, 100); last = now; avgMs += (dt - avgMs) * 0.06;
-  if (track.on) { if (!held) track.update(dt / 1000); track.render(); hud(now); return; }
+  if (track.on) {
+    if (!held) track.update(dt / 1000); track.still = held; track.render(); hud(now);
+    if (!forced && !held) { pace.push(dt); if (pace.length >= 45) { const m = pace.sort((a, b) => a - b)[22]; pace = []; if (paced >= 0 && m > 24) { if (paced && m > paced * 0.94) { sharp = 1; paced = -1; fit(); } else if (sharp > 0.55) { paced = m; sharp *= 0.82; fit(); } else { paced = -1; scene.film.blurOn = false; } } } }   // keep it smooth: soften the picture, unless that doesn't help (a phone in Low Power Mode is held at 30 frames a second)
+    return;
+  }
   // feed the graphics chip as much air as it can handle, up to a comfortable slow-motion speed
   if (!forced && st.run) { busy.push(dt); if (busy.length >= 24) { const m = busy.sort((a, b) => a - b)[12]; busy = []; const top = 2.4 * air.res / AIR.U / 60; if (m < 21) cap = Math.min(top, cap * 1.25 + 1); else if (m > 27) cap = Math.max(3, cap * 0.75); if (m > 45 && cap <= 3 && air.res > 80 && ++slowFrames > 2) detail(80); } }
   const want = st.p.straight ? 1 : 0; if (open !== want) { open = want > open ? Math.min(1, open + dt / 450) : Math.max(0, open - dt / 450); dirty = true; }
@@ -192,7 +196,7 @@ if (new URLSearchParams(location.search).has('test')) {
   setInterval(() => {
     const t = performance.now(); fps = n * 1000 / (t - t0); n = 0; t0 = t; let gpu = 'none';
     if (air) { const x = air.gl.getExtension('WEBGL_debug_renderer_info'); gpu = air.gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : air.gl.RENDERER); }
-    box.textContent = `${fps.toFixed(0)} frames a second\nair moves ${rate.toFixed(2)} m a second\ndetail ${st.res}, ${Math.round(cap)} steps a frame max\n${air ? (air.fmt === air.gl.RGBA32F ? 'full' : 'half') + ' precision' : 'no simulation'}\nscreen ${innerWidth} x ${innerHeight} at ${devicePixelRatio}\n${gpu}${errs.length ? '\nERRORS:\n' + errs.slice(-4).join('\n') : ''}`;
+    box.textContent = `${fps.toFixed(0)} frames a second\nair moves ${rate.toFixed(2)} m a second\ndetail ${st.res}, sharpness ${Math.round(sharp * 100)}%, ${Math.round(cap)} steps a frame max\n${air ? (air.fmt === air.gl.RGBA32F ? 'full' : 'half') + ' precision' : 'no simulation'}\nscreen ${innerWidth} x ${innerHeight} at ${devicePixelRatio}\n${gpu}${errs.length ? '\nERRORS:\n' + errs.slice(-4).join('\n') : ''}`;
   }, 1000);
 }
 

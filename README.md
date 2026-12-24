@@ -21,6 +21,8 @@ Then open http://localhost:8000
 - `sim.js`: the airflow solver, which runs on the graphics chip
 - `smoke.js`: the smoke
 - `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
+- `film.js`: the camera look (motion blur, glow, film colours) and the photo skies
+- `img/`: skies, trees, road, grass, gravel and building textures
 - `geo.js`: the car's side-on shape, shared by the solver and the 3D car
 - `circuits.js`: the two circuits, shared by the lap model and the 3D world
 - `laps.js`: lap times, top speed and the speed at every point of a lap
@@ -28,3 +30,9 @@ Then open http://localhost:8000
 - `calibration.js`, `start.js`: scaling figures and the airflow it opens with
 
 The air is a flat slice down the middle of the car, so the trends are meaningful but the kilograms are scaled. The page explains the limits.
+
+## Credits
+
+- Sky and workshop photos: Poly Haven (CC0)
+- Trees: made with ez-tree by Daniel Greenheck (MIT)
+- 3D engine: three.js (MIT)
