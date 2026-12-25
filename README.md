@@ -1,6 +1,6 @@
 # F1 Wind Tunnel
 
-A 3D wind tunnel with a pretend Formula 1 car. Change the wings and watch live simulated air react, then run timed laps on two circuits, in sun, rain or wind, to find the fastest setup. Or put a rubber duck in the tunnel and blow it away.
+A realistic wind tunnel for a 2026-style Formula 1 car. Change the wing angles, ride height or rake, watch the simulated air respond, see exactly what the change did, then take it to the track and read the telemetry.
 
 It is a plain web page with no build step. It needs a browser with WebGL 2.
 
@@ -21,8 +21,6 @@ Then open http://localhost:8000
 - `sim.js`: the airflow solver, which runs on the graphics chip
 - `smoke.js`: the smoke
 - `scene.js`: the 3D car, tunnel and camera (uses three.js from jsDelivr)
-- `daft.js`, `play.js`: the daft things, their noises and the picture-button mode for little ones
-- `jobs.js`: the jobs and their star targets
 - `film.js`: the camera look (motion blur, glow, film colours) and the photo skies
 - `img/`: skies, trees, road, grass and gravel textures
 - `geo.js`: the car's side-on shape, shared by the solver and the 3D car
@@ -31,7 +29,9 @@ Then open http://localhost:8000
 - `track.js`: Get on track (scenery, driving, cameras, ghost car and sound)
 - `calibration.js`, `start.js`: scaling figures and the airflow it opens with
 
-The air is a flat slice down the middle of the car, so the trends are meaningful but the kilograms are scaled. The page explains the limits.
+## How it works
+
+Two flat slices of the car are simulated live: one down the middle (body, floor, rear wing) and one through the working part of the front wing. Each uses a coarse grid for the whole tunnel with blocks three times finer around the wings and floor. Every number starts from the forces on those surfaces, scaled once so the default car makes plausible figures, then in plain proportion. The page explains the limits.
 
 Lap times are kept in the browser on each device. Each simulation detail level keeps its own.
 

@@ -11,11 +11,11 @@
 <meta name="theme-color" content="#0c0f12">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="claude:search" content="An interactive 3D wind tunnel with a pretend Formula 1 car. Change the front and rear wings, ride height and straight-line mode and watch live simulated smoke, speed, pressure and swirl react. Shows downforce, drag, top speed and lap times, then drives the car round two 3D circuits, with challenges and short explanations for children. Also: F1 CFD simulator, aerodynamics toy, airflow lab.">
+<meta name="claude:search" content="A realistic Formula 1 wind tunnel. Live simulated airflow over the front wing, floor and rear wing of a 2026-style car. Change wing angles, ride height and rake, see what changed in the air, and compare lap telemetry. F1 CFD simulator, aerodynamics, car setup.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="app">
@@ -24,22 +24,21 @@
     <div class="head"><h1>F1 Wind Tunnel</h1><p id="slow">Starting the fan</p></div>
     <div class="legend" id="legend" hidden><span id="lo"></span><i id="ramp"></i><span id="hi"></span></div>
     <div class="tags" id="tags" aria-hidden="true"></div>
-    <div class="starts"><button class="silly" id="silly" aria-label="Daft things in the tunnel"><span aria-hidden="true">🦆</span> Daft things</button><button class="go" id="go">Get on track</button></div>
+    <button class="go" id="go">Get on track</button>
     <div class="hud" id="hud" hidden>
       <div class="clock"><b id="hTime">0:00.00</b><span id="hLap"></span><span id="hGap"></span></div>
       <canvas id="map" width="300" height="200" aria-hidden="true"></canvas>
       <div class="dash"><div class="spd"><b id="hSpeed">0</b><span>km/h</span></div><div class="gear" id="hGear">1</div><div class="pedals"><i><b id="hGas"></b></i><i class="br"><b id="hBrake"></b></i></div><div class="load"><b id="hDown">0</b><span>kg of downforce</span></div></div>
       <p id="hSay" aria-live="off"></p>
     </div>
-    <button class="boost" id="boost" hidden><b>Boost</b><i><b id="bat"></b></i></button>
     <div class="finish" id="finish" role="status" hidden>
       <button class="x" id="again" aria-label="Close and keep driving">×</button>
-      <b id="fTime"></b><p id="fGap"></p><div class="split" id="fSplit"></div><p id="fTip"></p><p id="fJob"></p>
-      <div class="acts"><button id="tune">Change the setup</button><button id="raceIt">Race with boost</button></div>
+      <b id="fTime"></b><p id="fGap"></p><div class="split" id="fSplit"></div><p id="fTip"></p>
+      <div class="acts"><button id="tune">Change the setup</button><button id="seeTele">See telemetry</button></div>
     </div>
     <div class="bar" id="trackBar" hidden>
       <div class="seg scroll" role="group" aria-label="Camera" id="cams"></div>
-      <div class="seg scroll" role="group" aria-label="On track"><button id="back">Back to the tunnel</button><button id="race">Race with boost</button><button id="skip">Skip to the finish</button><button id="short">Watch the full lap</button><button id="swap">Other circuit</button><button id="noise" aria-pressed="false">Sound</button><button id="fast" aria-pressed="false">Double speed</button><button id="hold" aria-pressed="false">Pause</button></div>
+      <div class="seg scroll" role="group" aria-label="On track"><button id="back">Back to the tunnel</button><button id="skip">Skip to the finish</button><button id="short">Highlights</button><button id="swap">Other circuit</button><button id="noise" aria-pressed="false">Sound</button><button id="fast" aria-pressed="false">Double speed</button><button id="hold" aria-pressed="false">Pause</button></div>
     </div>
     <div class="bar" id="tunnelBar">
       <div class="seg scroll" role="group" aria-label="What to show" id="modes"></div>
@@ -48,27 +47,23 @@
         <button id="cut" aria-pressed="true">Cutaway</button><button id="wand" aria-pressed="false">Smoke wand</button><button id="arrows" aria-pressed="true">Force arrows</button><button id="play" aria-pressed="false">Pause</button><button id="restart">Restart air</button>
       </div>
     </div>
-    <div class="daftbox" id="daft" hidden>
-      <div class="dtop"><button id="dBack" aria-label="Back to the car"><span>🏎️</span></button><div class="meter" aria-hidden="true"><span>🐌</span><i><b id="dMark">🦆</b></i><span>🚀</span></div><button id="dSound">🔊</button></div>
-      <p class="bubble" id="dSay" role="status"></p>
-      <div class="dbar"><div class="dacts"><button id="dTurn" aria-label="Turn it round"><span>🔄</span><small>Turn</small></button><button id="dBlow"><span>💨</span><small>Hold to blow</small></button><button id="dRide" aria-label="Put it on the car"><span>🏎️</span><small>On the car</small></button></div><div class="shelf" id="dShelf"></div></div>
-    </div>
     <div class="fail" id="fail" hidden></div>
   </section>
 
-  <section class="job" aria-labelledby="jobName">
-    <div class="row"><h2 id="jobName"></h2><span class="pill" id="jobTotal"></span></div>
-    <p id="jobText"></p>
-    <ul class="stars" id="jobStars"></ul>
-    <div class="chips"><button id="jobGo" class="main">Set it up</button><button id="jobNext">Different job</button></div>
-  </section>
-
   <section class="numbers" aria-labelledby="hn">
-    <div class="row"><h2 id="hn">The numbers</h2><span class="pill" id="settle"><span id="settleText">Measuring</span><i><b id="settleBar"></b></i></span></div>
-    <label class="speed" for="speed"><span>Track speed</span><input type="range" id="speed" min="80" max="340" step="10" value="250"><output id="speedOut">250 km/h</output></label>
+    <div class="row"><h2 id="hn">Measured</h2><span class="pill" id="settle"><span id="settleText">Air settling</span><i><b id="settleBar"></b></i></span></div>
+    <label class="speed" for="speed"><span>Air speed</span><input type="range" id="speed" min="80" max="340" step="10" value="250"><output id="speedOut">250 km/h</output></label>
     <dl class="stats" id="stats"></dl>
     <div class="bars" id="bars" aria-label="Where the downforce comes from"></div>
-    <p class="fact" id="fact" aria-live="polite">Give it a few seconds. The air has to flow past the whole car before the numbers settle.</p>
+  </section>
+
+  <section class="compare none" id="compare" aria-labelledby="hc">
+    <h2 id="hc">What your change did</h2>
+    <p class="empty">Change anything in the setup. The car as it is now becomes the baseline, and the difference shows up here and in the air.</p>
+    <p id="changeList"></p>
+    <div class="deltas" id="deltas"></div>
+    <figure><canvas id="along" class="plot" style="height:178px" role="img" aria-label="Downforce along the length of the car, now and before"></canvas><figcaption><i class="now"></i>Downforce along the car now <i class="was"></i>before</figcaption></figure>
+    <div class="chips"><button id="seeIt" class="main">Show it in the air</button><button id="undo">Undo it</button><button id="pin" aria-pressed="false">Keep as baseline</button></div>
   </section>
 
   <section class="setup" aria-labelledby="hs">
@@ -76,63 +71,60 @@
     <div class="chips" id="presets"></div>
     <div class="sliders" id="sliders"></div>
     <div class="switches" id="switches"></div>
-    <h3>Something daft on top</h3>
-    <div class="chips hats" id="hats" role="group" aria-label="Something daft on the car"></div>
-    <h3>Your car</h3>
+    <h3>Livery</h3>
     <div class="own"><div class="paint" id="paint" role="group" aria-label="Paint colour"></div>
       <label for="num">Number<input id="num" inputmode="numeric" maxlength="2" value="7"></label><label for="nam">Name on the side<input id="nam" maxlength="12" value="Air Lab"></label></div>
   </section>
 
   <section class="laps" aria-labelledby="hl">
-    <h2 id="hl">Lap times</h2>
-    <p>Take your setup out for a timed lap. The driver is equally quick every time, so any difference comes from your changes.</p>
+    <h2 id="hl">Laps</h2>
     <div class="which" role="group" aria-label="Circuit" id="which"></div>
     <div class="which three" role="group" aria-label="Weather" id="sky"></div>
     <p id="about"></p>
-    <button class="big prime" id="runLap">Run a timed lap</button>
+    <button class="big prime" id="runLap">Run a lap</button>
     <ol class="board" id="board"></ol>
     <p id="boardNote"></p>
+    <div class="tele" id="tele" hidden>
+      <h3>Telemetry</h3>
+      <p id="teleWho"></p>
+      <canvas id="trace" class="plot" style="height:250px" role="img" aria-label="Speed around the lap, with the time gap below"></canvas>
+      <p id="teleAt"></p>
+      <div class="scroll"><table id="corners"></table></div>
+    </div>
     <button class="plain" id="clear" hidden>Clear these laps</button>
-  </section>
-
-  <section class="challenges" aria-labelledby="hc">
-    <h2 id="hc">Challenges</h2>
-    <p>Change the setup and wait for "Settled". Clean air only, with the rolling road on.</p>
-    <ul id="challenges"></ul>
   </section>
 </div>
 
 <main class="learn">
-  <h2>What's going on?</h2>
-  <p>Short explanations to read together. Each one has something to try.</p>
+  <h2>What's going on</h2>
+  <p>Each of these sets the tunnel up so you can see it happen.</p>
   <div class="cards" id="cards"></div>
   <h2>How real is this?</h2>
   <div class="real">
     <div>
-      <p>The air is a genuine fluid simulation, worked out live on your device's graphics chip with the lattice Boltzmann method, which professional engineers use too. It tracks <b id="cells">265,000</b> small squares of air and works out the push on every part of the car's surface. The wings you see in 3D are the exact shapes the air is flowing round.</p>
-      <p>What you can trust: which way things change, and why. More wing gives more downforce and more drag. Too much angle stalls. The rolling road matters. Following a car costs grip. All of that comes out of the simulation; none of it is scripted.</p>
+      <p>The air is a genuine fluid simulation, worked out live on your device's graphics chip with the lattice Boltzmann method, which professional engineers use too. It tracks <b id="cells">284,000</b> cells of air, as small as 5 mm around the wings and floor, and adds up the push on every cell of their surfaces.</p>
+      <p>Every number on this page starts from those forces. Stall, the best ride height, and the rear wing helping the floor were not programmed in. They come out of the airflow.</p>
+      <p>The numbers can wobble a little, like a real tunnel's, most of all when a wing is close to stalling. The "give or take" figure tells you how much, and changes smaller than that are reported as no real change.</p>
     </div>
     <ul>
-      <li><b>It's one flat slice.</b> The air is simulated down the centre of the car only, like a sheet of laser light in a real tunnel. The 3D car around it is for looking at.</li>
-      <li><b>Side flow is approximated.</b> Real air also slips round the sides, so the slice lets pressure leak away sideways, feeds air in round the engine cover and helps it follow the ramp under the tail. Those are stand-ins.</li>
-      <li><b>The kilograms are scaled.</b> The default car is set to a plausible figure for a 2026 car. Teams keep their real numbers secret.</li>
-      <li><b>Lap times are a simple model.</b> The car follows a fixed line at the speed its grip, drag, power and front-to-back balance allow. Real teams could also hide some imbalance with the suspension. The circuits are made up.</li>
-      <li><b>Daft things are tested the same way</b>, as a flat slice. One riding on the car only spoils the air for the middle third of the rear wing, because a duck is much narrower than a wing.</li>
-      <li><b>Rain and wind are simple too.</b> Rain takes away 30% of the tyre grip. Wind changes the speed of the air over the car on each straight. The boost is stronger than a real one.</li>
-      <li><b>Wingtip drag is added by formula</b>, because wingtip swirls can't exist in a flat slice. Wheel and body drag is a fixed amount.</li>
-      <li><b>Real teams go further</b>, with 3D simulations of hundreds of millions of cells and tunnels using 60% scale models.</li>
+      <li><b>It's two flat slices, not a whole car.</b> One runs down the middle, through the floor and rear wing. The other is 0.45 m to the side, through the working part of the front wing. They don't affect each other, so the front wing's wake doesn't reach the floor here. On a real car it does.</li>
+      <li><b>Side flow is approximated.</b> Real air also slips round the sides. The slices let pressure leak away sideways, feed air in round the engine cover, help it follow the ramp under the tail and close the wake behind the car. Those are stand-ins, set once and the same for every setup.</li>
+      <li><b>Scaled once, for the default car.</b> Three fixed numbers turn slice forces into car forces, set so the default car makes plausible 2026 figures. Teams keep the real ones secret. Everything you change is in plain proportion from there.</li>
+      <li><b>The floor gap is drawn 30 mm bigger.</b> Slow air near a surface is thicker in this simulation than at full size and speed. The extra gap makes up for it, as model-scale tunnels have to.</li>
+      <li><b>Added by formula:</b> the drag from wingtip vortices, and a fixed amount for the wheels and body. Straight mode on track uses one measured run with the default wings flat.</li>
+      <li><b>The lap is a model.</b> The driver is perfect and always the same. Grip, balance, drag and power set the speed at every point. Tyre wear, fuel and suspension settings are left out. The circuits are made up.</li>
+      <li><b>Teams go much further</b>, with 3D simulations of hundreds of millions of cells and tunnels using 60% scale models.</li>
     </ul>
   </div>
-  <label class="detail" for="res">Simulation detail (each level keeps its own lap times) <select id="res"><option value="80">Light, for phones</option><option value="96">Standard</option><option value="128">Ultra, for gaming PCs</option></select></label>
+  <label class="detail" for="res">Simulation detail (each level keeps its own laps) <select id="res"><option value="48">Light</option><option value="64">Standard</option><option value="80">High, for fast devices</option></select></label>
 </main>
-<script src="daft.js?v=6"></script>
-<script src="geo.js?v=6"></script>
-<script src="sim.js?v=6"></script>
-<script src="smoke.js?v=6"></script>
-<script src="circuits.js?v=6"></script>
-<script src="laps.js?v=6"></script>
-<script src="calibration.js?v=6"></script>
-<script src="start.js?v=6"></script>
-<script type="module" src="app.js?v=6"></script>
+<script src="geo.js?v=7"></script>
+<script src="sim.js?v=7"></script>
+<script src="smoke.js?v=7"></script>
+<script src="circuits.js?v=7"></script>
+<script src="laps.js?v=7"></script>
+<script src="calibration.js?v=7"></script>
+<script src="start.js?v=7"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

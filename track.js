@@ -1,6 +1,6 @@
 /* Get on track: the same 3D car, driven round a circuit at the speeds the lap model works out from its measured downforce and drag. */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { sky, photos, vary } from './film.js?v=6';
+import { sky, photos, vary } from './film.js?v=7';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const mod = (i, n) => ((i % n) + n) % n;
 function blur(a, r, passes = 1) { const n = a.length; for (let p = 0; p < passes; p++) { const o = new Float64Array(n); let s = 0; for (let i = -r; i <= r; i++) s += a[mod(i, n)]; for (let i = 0; i < n; i++) { o[i] = s / (2 * r + 1); s += a[mod(i + r + 1, n)] - a[mod(i - r, n)]; } a = o; } return a; }
@@ -159,11 +159,10 @@ export class Track {
     const g = new THREE.Group(), soft = this.S.canvasTex(64, 64, c => { const q = c.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.4, 'rgba(255,255,255,.5)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.clearRect(0, 0, 64, 64); c.fillStyle = q; c.fillRect(0, 0, 64, 64); });
     const puffs = (n, col, size, grow, life, alpha) => { const e = new THREE.BufferGeometry(), pos = new Float32Array(3 * n), age = new Float32Array(n).fill(9); e.setAttribute('position', new THREE.BufferAttribute(pos, 3)); e.setAttribute('age', new THREE.BufferAttribute(age, 1)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: soft }, c: { value: new THREE.Color(col) }, k: { value: 500 } }, vertexShader: `attribute float age; uniform float k; varying float a; void main(){ vec4 q = viewMatrix*vec4(position,1.); gl_Position = projectionMatrix*q; float l = age/${life.toFixed(2)}; a = l > 1. ? 0. : smoothstep(0.,.08,l)*(1.-l)*${alpha.toFixed(2)}; gl_PointSize = l > 1. ? 0. : min(400.,(${size.toFixed(2)}+${grow.toFixed(2)}*l)*k/max(.5,-q.z)); }`, fragmentShader: 'uniform sampler2D t; uniform vec3 c; varying float a; void main(){ gl_FragColor = vec4(c,texture2D(t,gl_PointCoord).a*a); }' }), p = new THREE.Points(e, m); p.frustumCulled = false; p.renderOrder = 6; Object.assign(p, { pos, age, vel: new Float32Array(3 * n), life, n, at: 0, u: m.uniforms }); g.add(p); return p; };
     const N = 900, R = new Float32Array(6 * N), L = new THREE.BufferGeometry(); for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 36, y = (Math.random() - 0.5) * 18, z = (Math.random() - 0.5) * 36, h = 0.28 + Math.random() * 0.3; R.set([x, y, z, x + 0.03, y + h, z], 6 * i); } L.setAttribute('position', new THREE.BufferAttribute(R, 3)); const rain = new THREE.LineSegments(L, new THREE.LineBasicMaterial({ color: '#d5dee6', transparent: true, opacity: 0.3, depthWrite: false })); rain.frustumCulled = false; rain.renderOrder = 7; g.add(rain);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.9, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5fb8ff').multiplyScalar(5), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); flame.rotation.z = -Math.PI / 2; flame.position.set(4.79 - 2.68 + 0.45, 0.47, 0); flame.renderOrder = 4; this.rig.add(flame); this.flame = flame;
     return { g, rain, spray: puffs(900, '#c4ccd3', 0.3, 2.3, 0.95, 0.13), leaves: puffs(70, '#9a6a2c', 0.13, 0.0, 3.2, 1.6) };
   }
   effects(dt, P, dir, me) {
-    const X = this.fx, F = this.flame; if (!X) return; F.visible = this.kick > 0.05; F.scale.set(1, this.kick * (0.8 + Math.random() * 0.5), 1);
+    const X = this.fx; if (!X) return;
     const step = (p, drag) => { for (let i = 0; i < p.n; i++) { if (p.age[i] > p.life) continue; p.age[i] += dt; for (let k = 0; k < 3; k++) { p.pos[3 * i + k] += p.vel[3 * i + k] * dt; p.vel[3 * i + k] *= 1 - Math.min(0.9, drag * dt); } } p.geometry.attributes.position.needsUpdate = p.geometry.attributes.age.needsUpdate = true; };
     const add = (p, x, y, z, a, b, c) => { const i = p.at = (p.at + 1) % p.n; p.pos.set([x, y, z], 3 * i); p.vel.set([a, b, c], 3 * i); p.age[i] = 0; }, rr = () => Math.random() - 0.5;
     if (X.spray.visible) { step(X.spray, 1.6); const n = Math.min(60, Math.ceil(dt * 900 * clamp(me.v / 60, 0, 1))); for (let i = 0; i < n; i++) { const back = i % 4 ? -1.9 : 1.6, side = i % 2 ? 0.75 : -0.75, off = me.v * dt * Math.random(), x = P.x + dir.x * (back - off) - dir.z * side, z = P.z + dir.z * (back - off) + dir.x * side; add(X.spray, x, 0.2, z, dir.x * me.v * 0.45 + rr() * 5, 1 + Math.random() * 3.6, dir.z * me.v * 0.45 + rr() * 5); } }
@@ -175,20 +174,19 @@ export class Track {
   /* ---------- driving ---------- */
   driver(m) { const T = TRACKS[this.key]; return { m, prof: lapProfile(m, T, this.wx), t: 0, lap: 0, last: 0, j: 0, f: 0, v: 0, a: 0, open: 0 }; }
   dropGhost() { const g = this.ghost; if (!g) return; g.parent?.remove(g); for (const q of this.ghostParts) q.dispose(); this.ghost = null; this.ghostParts = []; }
-  // opts: sky (weather), race (drive with the boost button), short (highlights only)
-  async start(key, me, foe, { sky: wx = 'dry', race = false, short = false } = {}) {
+  // opts: sky (weather), short (highlights only)
+  async start(key, me, foe, { sky: wx = 'dry', short = false } = {}) {
     if (!this.worlds[key]) await this.load(key);
-    const S = this.S, W = this.W = this.world(key); this.key = key; this.wx = wx; this.on = true; this.me = this.driver(me); this.other = foe ? this.driver(foe) : null; this.orbit = 0; this.snap = true; this.shown = -1; this.race = race; this.push = false; this.shot = '';
-    if (race) { this.me.live = { i: 0, q: 0, u: this.me.prof.v[0] }; this.me.bat = 1; this.me.used = { s: 0, c: 0 }; }
+    const S = this.S, W = this.W = this.world(key); this.key = key; this.wx = wx; this.on = true; this.S.daylight(true); this.me = this.driver(me); this.other = foe ? this.driver(foe) : null; this.orbit = 0; this.snap = true; this.shown = -1; this.shot = '';
     if (!this.home) this.home = { p: S.carG.parent }; S.setCut(false); W.s.add(this.rig); this.rig.add(S.carG); S.carG.position.set(-2.68, 0, 0);
     this.dropGhost();
     if (foe) {   // a blue glass copy: only the parts that are rebuilt with each setup need copying, the rest is shared
       S.shape(foe.p, foe.p.straight ? 1 : 0); const mat = this.gm || (this.gm = new THREE.MeshPhysicalMaterial({ color: '#7fd4ff', transparent: true, opacity: 0.3, roughness: 0.2, depthWrite: false })), own = new Set(S.dyn.children.map(q => q.geometry)), c = S.carG.clone(true); this.ghostParts = [];
       c.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; if (own.has(o.geometry)) this.ghostParts.push(o.geometry = o.geometry.clone()); } }); this.ghost = new THREE.Group(); this.ghost.add(c); W.s.add(this.ghost);
     }
-    S.shape(me.p, me.p.straight ? 1 : 0); S.film.first = true; W.far.shadow.needsUpdate = true; this.weather(W, wx); this.show = short && !race ? this.highlights() : null; this.si = 0; if (this.show) { this.shot = this.show[0].say; this.jump(this.show[0].a); } this.update(0.001);
+    S.shape(me.p, me.p.straight ? 1 : 0); S.film.first = true; W.far.shadow.needsUpdate = true; this.weather(W, wx); this.show = short ? this.highlights() : null; this.si = 0; if (this.show) { this.shot = this.show[0].say; this.jump(this.show[0].a); } this.update(0.001);
   }
-  stop() { const S = this.S; this.on = false; this.push = false; this.dropGhost(); this.fx?.g.removeFromParent(); this.home.p.add(S.carG); S.carG.position.set(0, 0, 0); S.carG.rotation.set(0, 0, 0); S.upper.rotation.set(0, 0, 0); S.spin.forEach(g => { g.rotation.y = 0; }); S.film.first = true; S.wheelLook(false, 0); }
+  stop() { const S = this.S; this.on = false; this.dropGhost(); this.fx?.g.removeFromParent(); this.home.p.add(S.carG); S.carG.position.set(0, 0, 0); S.carG.rotation.set(0, 0, 0); S.upper.rotation.set(0, 0, S.upperTilt || 0); S.dyn.position.y = 0; S.dyn.rotation.set(0, 0, 0); S.spin.forEach(g => { g.rotation.y = 0; }); S.film.first = true; S.wheelLook(false, 0); S.daylight(false); }
   // three short clips: where the two cars differ most, or the slowest corner, fastest corner and top speed when there is nothing to compare
   highlights() {
     const { prof } = this.me, T = prof.t, n = prof.v.length, P = this.W.road.t.pts, O = this.other?.prof.t, len = 5.2, list = [], idx = t => { let i = 0; while (i < n - 1 && T[i + 1] <= t) i++; return i; };
@@ -198,16 +196,7 @@ export class Track {
     return list.sort((a, b) => a.i - b.i).map(q => ({ a: T[q.i], b: T[q.j], say: (q.name || kind(q.i, q.j)) + (O ? Math.abs(q.d) < 0.005 ? ': nothing in it' : `: ${Math.abs(q.d).toFixed(2)} s ${q.d < 0 ? 'gained' : 'lost'} here` : '') }));
   }
   jump(t) { const d = t - this.me.t; if (d <= 0) return; this.move(this.me, d); if (this.other) this.move(this.other, d); this.snap = true; }
-  // racing: the car is driven live, so extra power really does change its speed from there on
-  drive(d, dt) {
-    const c = d.prof.car, L = d.live, n = c.n, P = this.W.road.t.pts, on = this.push && d.bat > 0; let left = dt, slow = false, next = c.step(L.i, L.u, on ? BOOST.kW * 1000 : 0);
-    while (left > 0) { const need = (1 - L.q) * c.ds / L.u; if (need > left) { L.q += left * L.u / c.ds; left = 0; break; } left -= need; slow = next < L.u - 0.25; L.u = next; L.q = 0; if (++L.i >= n) { L.i = 0; d.lap++; d.last = d.t + dt - left; d.t = left - dt; } next = c.step(L.i, L.u, on ? BOOST.kW * 1000 : 0); }
-    slow = next < L.u - 0.25; d.t += dt; d.f = L.i + L.q; d.j = L.i; d.v = lerp(L.u, next, L.q); d.a = (next * next - L.u * L.u) / (2 * c.ds); d.open = d.m.p.straight || (d.prof.zone[L.i] && d.a > -1.5) ? 1 : 0;
-    d.boosting = on && !slow; if (d.boosting) { d.bat = Math.max(0, d.bat - dt / BOOST.secs); d.used[P[L.i].k ? 'c' : 's'] += dt; } else if (slow) d.bat = Math.min(1, d.bat + dt * BOOST.refill / BOOST.secs);
-    if (d.lap && this.race) { this.race = false; d.boosting = false; d.live = null; }   // the race is one lap; after the line the car just cruises round
-  }
   move(d, dt) {
-    if (d.live) return this.drive(d, dt);
     const { prof } = d, n = prof.v.length, T = prof.t; d.t += dt; while (d.t >= prof.time) { d.t -= prof.time; d.lap++; d.last = prof.time; d.j = 0; } while (d.j < n - 1 && T[d.j + 1] <= d.t) d.j++; while (d.j > 0 && T[d.j] > d.t) d.j--;
     const j = d.j, q = (d.t - T[j]) / (T[j + 1] - T[j]), nx = (j + 1) % n; d.f = j + q; d.v = lerp(prof.v[j], prof.v[nx], q); const a = prof.v[mod(j - 3, n)], b = prof.v[mod(j + 4, n)]; d.a = (b * b - a * a) / (14 * TRACKS[this.key].ds); d.open = d.m.p.straight || (prof.zone[j] && d.a > -1.5) ? 1 : 0;
   }
@@ -220,9 +209,9 @@ export class Track {
     S.spin.forEach((g, i) => { g.rotation.z -= me.v * step / CarGeo.AXLE.r; if (i < 2) g.rotation.y = -Math.atan(3.4 * r.k) * 1.15; });
     this.flap = this.flap === undefined ? me.open : clamp(this.flap + Math.sign(me.open - this.flap) * step / 0.3, 0, 1); const want = Math.round(this.flap * 5) / 5; if (want !== this.shown) { this.shown = want; S.shape(me.m.p, want); }
     this.heat = clamp((this.heat || 0) + (me.a < -6 ? 2.6 : -0.75) * step, 0, 1.6); S.wheelLook(me.v > 14, this.heat ** 1.5 * 1.1);
-    this.lean = lerp(this.lean || 0, clamp(me.v * me.v * r.k / 9.81, -4, 4), 1 - Math.exp(-dt * 7)); const buzz = me.v / 90 * 0.004; S.upper.rotation.set(this.lean * 0.0035, 0, clamp(me.a / 9.81, -5, 1.5) * -0.0005); S.upper.position.y = (Math.random() - 0.5) * buzz * 0.6;
+    this.lean = lerp(this.lean || 0, clamp(me.v * me.v * r.k / 9.81, -4, 4), 1 - Math.exp(-dt * 7)); const buzz = me.v / 90 * 0.004; const rise = 0.02 * (1 - clamp(me.v / 88, 0, 1) ** 2) + (Math.random() - 0.5) * buzz * 0.6, pitch = clamp(me.a / 9.81, -5, 1.5) * -0.0011; for (const [g, y, t] of [[S.upper, CarGeo.heave(me.m.p, 0), S.upperTilt || 0], [S.dyn, 0, 0]]) { g.rotation.set(this.lean * 0.0035, 0, t + pitch); g.position.y = y + rise - pitch * 2.6; }   // springs: the setup height is the height at speed, so the car sits up when it slows
     W.sun.target.position.copy(P); W.sun.position.copy(P).addScaledVector(W.sunDir, 70);
-    this.kick = lerp(this.kick || 0, me.boosting ? 1 : 0, 1 - Math.exp(-dt * 6)); this.effects(dt, P, dir, me);
+    this.effects(dt, P, dir, me);
     // cameras
     const c = this.cam, k = this.snap ? 1 : 1 - Math.exp(-dt * 9), pace = clamp(me.v / 90, 0, 1); let fov = 50; if (this.snap) this.cutTo = true; this.snap = false; const jig = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
     if (this.view === 'chase') { this.ch = this.ch === undefined ? h : this.ch + Math.atan2(Math.sin(h - this.ch), Math.cos(h - this.ch)) * k * 0.75; const a = this.ch + this.orbit, d = V(Math.cos(a), 0, Math.sin(a)); c.position.copy(P).addScaledVector(d, -6.6).add(V(0, 1.95, 0)).addScaledVector(jig, 0.02 * pace); c.lookAt(P.x + d.x * 5, 0.75, P.z + d.z * 5); fov = 52 + 14 * pace; }
@@ -231,17 +220,17 @@ export class Track {
     else { const n = W.road.n; let best = 1e9, sel = W.cams[0]; for (const q of W.cams) { const g = Math.abs(mod(me.f - q.i + n / 2, n) - n / 2 - 6); if (g < best) { best = g; sel = q; } } const cut = this.tv !== sel; if (cut) this.cutTo = true; this.tv = sel; c.position.copy(sel.p).addScaledVector(jig, 0.004); const d = sel.p.distanceTo(P), want = clamp(2 * Math.atan(4.6 / d) * 180 / Math.PI, 7, 58); this.tf = cut ? want : lerp(this.tf, want, 1 - Math.exp(-dt * 5)); fov = this.tf; this.tt = (this.tt || 0) + dt; const w = d * 0.0045, a = this.tt; c.lookAt(P.x + dir.x * 0.6 + (Math.sin(a * 1.7) + Math.sin(a * 3.1 + 1) * 0.5) * w, 0.55 + (Math.sin(a * 2.3 + 2) + Math.sin(a * 4.3) * 0.4) * w * 0.6, P.z + dir.z * 0.6 + Math.cos(a * 1.9) * w); }
     if (this.view !== 'heli') this.heli = false; if (this.view !== 'chase') this.ch = undefined;
     const low = matchMedia('(max-width: 960px)').matches ? 78 : this.view === 'chase' ? 70 : 40; c.setViewOffset(S.w, S.h, 0, low, S.w, S.h); c.aspect = S.w / S.h;   // frame the car above the dials
-    c.fov = c.aspect < 1.2 && this.view !== 'tv' ? Math.min(82, fov * 1.2) : fov; c.fov += 7 * this.kick * (this.view === 'tv' || this.view === 'heli' ? 0 : 1); c.updateProjectionMatrix(); this.after(dt);
+    c.fov = c.aspect < 1.2 && this.view !== 'tv' ? Math.min(82, fov * 1.2) : fov; c.updateProjectionMatrix(); this.after(dt);
   }
   render() {
     const S = this.S, look = LOOK[this.key]; this.rig.updateMatrixWorld(); S.r.resetState();
-    S.film.render(this.W.s, this.cam, { car: this.rig.matrixWorld, cut: this.cutTo, shutter: this.still ? 0 : 0.55, exposure: look.exposure * (this.wx === 'rain' ? 0.92 : 1), glow: 0.05 + 0.05 * (this.kick || 0), threshold: 1.7, grain: 0.015, vig: 0.42, fringe: this.view === 'tv' ? 0.012 : 0.006, warm: this.wx === 'rain' ? 0 : look.warm }); this.cutTo = false;
+    S.film.render(this.W.s, this.cam, { car: this.rig.matrixWorld, cut: this.cutTo, shutter: this.still ? 0 : 0.55, exposure: look.exposure * (this.wx === 'rain' ? 0.92 : 1), glow: 0.05, threshold: 1.7, grain: 0.015, vig: 0.42, fringe: this.view === 'tv' ? 0.012 : 0.006, ao: S.film.blurOn ? 0.75 : 0, aoRad: 0.4, warm: this.wx === 'rain' ? 0 : look.warm }); this.cutTo = false;
   }
   // figures for the screen
   info() {
     const d = this.me, kmh = d.v * 3.6, top = [0, 95, 130, 165, 200, 235, 270, 308, 370]; let gear = 1; while (gear < 8 && kmh > top[gear]) gear++;
     const other = this.other; let gap = null; if (other) gap = (d.lap - other.lap) * other.prof.time + (this.timeAt(other, d.f) - other.t);
-    return { n: d.lap, limit: d.m.front < CAR.front - 0.025 ? 'front' : d.m.front > CAR.front + 0.03 ? 'rear' : '', kmh, gear, rpm: clamp(12000 * kmh / top[gear], 5200, 12200), lap: d.lap + 1, time: d.t, last: d.last, down: 0.5 * CAR.rho * (d.v + d.prof.car.head[Math.floor(d.f) % d.prof.v.length]) ** 2 * d.m.ClA * (d.open && !d.m.p.straight ? 0.62 : 1) / CAR.g, turn: Math.abs(d.v * d.v * this.r.k) / 9.81, brake: d.a < -6 ? clamp(-d.a / 45, 0.1, 1) : 0, gas: d.a > 0.4 || (d.a > -1.5 && Math.abs(this.r.k) < 1 / 380) ? 1 : d.a < -6 ? 0 : 0.45, slow: -d.a / 9.81, open: d.open, gap, bat: d.bat, boosting: !!d.boosting, shot: this.shot };
+    return { n: d.lap, limit: d.m.front < CAR.front - 0.025 ? 'front' : d.m.front > CAR.front + 0.03 ? 'rear' : '', kmh, gear, rpm: clamp(12000 * kmh / top[gear], 5200, 12200), lap: d.lap + 1, time: d.t, last: d.last, down: 0.5 * CAR.rho * (d.v + d.prof.car.head[Math.floor(d.f) % d.prof.v.length]) ** 2 * d.m.ClA * (d.open && !d.m.p.straight ? 0.62 : 1) / CAR.g, turn: Math.abs(d.v * d.v * this.r.k) / 9.81, brake: d.a < -6 ? clamp(-d.a / 45, 0.1, 1) : 0, gas: d.a > 0.4 || (d.a > -1.5 && Math.abs(this.r.k) < 1 / 380) ? 1 : d.a < -6 ? 0 : 0.45, slow: -d.a / 9.81, open: d.open, gap, shot: this.shot };
   }
   timeAt(d, f) { const i = Math.floor(f), T = d.prof.t; return lerp(T[i], T[i + 1], f - i); }
 }
@@ -255,6 +244,6 @@ export class Sound {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; s.loop = true; const w = c.createBiquadFilter(); w.type = 'bandpass'; w.frequency.value = 900; w.Q.value = 0.4; this.wg = c.createGain(); this.wg.gain.value = 0; s.connect(w); w.connect(this.wg); this.wg.connect(this.out); s.start();
   }
   rest(v) { if (this.c) v ? this.c.suspend() : this.on && this.c.resume(); }   // silence when the app is in the background
-  set(i, live) { if (!this.on) return; const t = this.c.currentTime, hz = i.rpm / 60 * 3 * 0.55 * (i.boosting ? 1.07 : 1); for (const [o, k] of this.o) o.frequency.setTargetAtTime(hz * k, t, 0.03); this.f.frequency.setTargetAtTime(900 + i.gas * 3200 + i.rpm * 0.12, t, 0.05); this.eg.gain.setTargetAtTime(live ? 0.28 + 0.42 * i.gas : 0, t, 0.05); this.wg.gain.setTargetAtTime(live ? (i.kmh / 350) ** 2 * 0.5 : 0, t, 0.1); }
+  set(i, live) { if (!this.on) return; const t = this.c.currentTime, hz = i.rpm / 60 * 3 * 0.55; for (const [o, k] of this.o) o.frequency.setTargetAtTime(hz * k, t, 0.03); this.f.frequency.setTargetAtTime(900 + i.gas * 3200 + i.rpm * 0.12, t, 0.05); this.eg.gain.setTargetAtTime(live ? 0.28 + 0.42 * i.gas : 0, t, 0.05); this.wg.gain.setTargetAtTime(live ? (i.kmh / 350) ** 2 * 0.5 : 0, t, 0.1); }
   hush() { if (this.on) this.set({ rpm: 5000, gas: 0, kmh: 0 }, false); }
 }
